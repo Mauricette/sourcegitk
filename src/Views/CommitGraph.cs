@@ -62,6 +62,25 @@ namespace SourceGit.Views
             set => SetValue(DateLabelForegroundProperty, value);
         }
 
+        public static readonly StyledProperty<bool> ShowTagsProperty =
+            AvaloniaProperty.Register<CommitGraph, bool>(nameof(ShowTags), true);
+
+        public bool ShowTags
+        {
+            get => GetValue(ShowTagsProperty);
+            set => SetValue(ShowTagsProperty, value);
+        }
+
+        // The color of the line that links the branch and tag labels of a commit to its dot.
+        // CommitRefsPresenter draws the part of this line that crosses the labels' column.
+        public static IBrush GetRefLinkBrush(int color, bool isHighlighted)
+        {
+            if (isHighlighted)
+                return Models.CommitGraph.GetPen(color).Brush;
+
+            return s_grayedRefLinkBrush;
+        }
+
         public override void Render(DrawingContext context)
         {
             base.Render(context);
@@ -69,22 +88,33 @@ namespace SourceGit.Views
             if (_graph == null || _layout == null)
                 return;
 
-            var startY = _layout.StartY;
-            var clipWidth = _layout.ClipWidth;
-            var clipHeight = Bounds.Height;
-            var rowHeight = _layout.RowHeight;
-            var endY = startY + clipHeight + 28;
+            var layout = _layout;
+            var startY = layout.StartY;
+            var rowHeight = layout.RowHeight;
+            var height = Bounds.Height;
+            var endY = startY + height + 28;
             var dateGroups = FindDateGroupStarts(_graph, startY, endY, rowHeight);
 
-            using (context.PushClip(new Rect(0, 0, clipWidth, clipHeight)))
+            // The date separators cross the whole row...
             using (context.PushTransform(Matrix.CreateTranslation(0, -startY)))
+                DrawDateSeparators(context, dateGroups, layout.RowWidth);
+
+            // ... the graph stays in its own column...
+            using (context.PushClip(new Rect(layout.GraphX, 0, layout.GraphWidth, height)))
+            using (context.PushTransform(Matrix.CreateTranslation(layout.GraphX, -startY)))
             {
-                DrawRowBands(context, _graph, startY, endY, rowHeight);
-                DrawDateSeparators(context, dateGroups, clipWidth);
+                DrawRowBands(context, _graph, startY, endY, rowHeight, layout.GraphWidth);
+
+                if (layout.AreRefsLinkedToGraph)
+                    DrawRefLinks(context, _graph, startY, endY, rowHeight);
+
                 DrawCurves(context, _graph, startY, endY, rowHeight);
                 DrawAnchors(context, _graph, startY, endY, rowHeight);
-                DrawDateLabels(context, dateGroups, startY, clipWidth);
             }
+
+            // ... and the date labels end with the commit message column.
+            using (context.PushTransform(Matrix.CreateTranslation(0, -startY)))
+                DrawDateLabels(context, dateGroups, startY, layout.DateLabelsRight);
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -95,13 +125,14 @@ namespace SourceGit.Views
                 change.Property == LayoutProperty ||
                 change.Property == DotBrushProperty ||
                 change.Property == DateSeparatorBrushProperty ||
-                change.Property == DateLabelForegroundProperty)
+                change.Property == DateLabelForegroundProperty ||
+                change.Property == ShowTagsProperty)
                 InvalidateVisual();
         }
 
-        // A translucent band in the lane color, from the commit dot to the start of the row's text,
-        // ended by a solid bar (GitKraken-like).
-        private static void DrawRowBands(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
+        // A translucent band in the lane color, from the commit dot to the right edge of the graph column,
+        // ended by a solid bar: the bars of all the rows line up (GitKraken-like).
+        private static void DrawRowBands(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight, double bandEnd)
         {
             foreach (var dot in graph.Dots)
             {
@@ -113,7 +144,6 @@ namespace SourceGit.Views
                     break;
 
                 var bandStart = dot.Center.X;
-                var bandEnd = dot.Commit.LeftMargin;
                 if (bandEnd <= bandStart)
                     continue;
 
@@ -127,6 +157,47 @@ namespace SourceGit.Views
                 var bar = new Rect(bandEnd - BAND_BAR_WIDTH, bandTop, BAND_BAR_WIDTH, bandHeight);
                 context.FillRectangle(new SolidColorBrush(color), bar);
             }
+        }
+
+        // The end of the line that links the branch and tag labels (in the column just before the graph)
+        // to the commit dot: from the left edge of the graph column to the dot.
+        private void DrawRefLinks(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
+        {
+            var showTags = ShowTags;
+
+            foreach (var dot in graph.Dots)
+            {
+                var centerY = dot.Center.Y * rowHeight;
+
+                if (centerY < top - rowHeight)
+                    continue;
+                if (centerY > bottom)
+                    break;
+
+                if (!HasVisibleRefs(dot.Commit, showTags))
+                    continue;
+
+                var dotRadius = dot.Type == Models.CommitGraph.DotType.Merge ? MERGE_RADIUS : BUBBLE_RADIUS;
+                var lineEnd = dot.Center.X - dotRadius;
+                if (lineEnd <= 0)
+                    continue;
+
+                // Half a pixel down: a sharp 1px line, at the height used by CommitRefsPresenter.
+                var lineY = centerY + 0.5;
+                var pen = new Pen(GetRefLinkBrush(dot.Color, dot.IsHighlighted), REF_LINK_THICKNESS);
+                context.DrawLine(pen, new Point(0, lineY), new Point(lineEnd, lineY));
+            }
+        }
+
+        private static bool HasVisibleRefs(Models.Commit commit, bool showTags)
+        {
+            foreach (var decorator in commit.Decorators)
+            {
+                if (showTags || decorator.Type != Models.DecoratorType.Tag)
+                    return true;
+            }
+
+            return false;
         }
 
         // Rows that start a new date group ("Today", "Yesterday", "3 days ago"...), among the visible ones.
@@ -203,7 +274,7 @@ namespace SourceGit.Views
 
         // The group label sits on the right, centered on its separator line
         // (kept below the top edge so that it is never cut off).
-        private void DrawDateLabels(DrawingContext context, List<DateGroupStart> groupStarts, double top, double width)
+        private void DrawDateLabels(DrawingContext context, List<DateGroupStart> groupStarts, double top, double right)
         {
             var typeface = new Typeface("fonts:Inter#Inter");
             foreach (var start in groupStarts)
@@ -218,7 +289,7 @@ namespace SourceGit.Views
 
                 var labelWidth = label.Width + DATE_LABEL_PADDING * 2;
                 var labelHeight = label.Height + 2;
-                var x = width - labelWidth - DATE_LABEL_RIGHT_MARGIN;
+                var x = right - labelWidth - DATE_LABEL_RIGHT_MARGIN;
                 var y = Math.Max(start.Y - labelHeight * 0.5, top + 1);
 
                 var background = new RoundedRect(new Rect(x, y, labelWidth, labelHeight), 3);
@@ -476,6 +547,9 @@ namespace SourceGit.Views
         private const double BAND_BAR_WIDTH = 3;
         private const double DATE_LABEL_PADDING = 6;
         private const double DATE_LABEL_RIGHT_MARGIN = 16;
+        private const double REF_LINK_THICKNESS = 1;
+
+        private static readonly IBrush s_grayedRefLinkBrush = new SolidColorBrush(Colors.Gray, 0.4);
 
         private readonly Dictionary<string, Bitmap> _avatars = new Dictionary<string, Bitmap>();
         private Models.CommitGraph _graph = null;

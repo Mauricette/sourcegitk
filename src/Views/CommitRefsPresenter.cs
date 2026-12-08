@@ -157,6 +157,26 @@ namespace SourceGit.Views
             set => SetValue(ShowTagsProperty, value);
         }
 
+        public static readonly StyledProperty<bool> FitToWidthProperty =
+            AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(FitToWidth));
+
+        // Shortens the label that reaches the right edge (with an ellipsis) and hides the next ones.
+        public bool FitToWidth
+        {
+            get => GetValue(FitToWidthProperty);
+            set => SetValue(FitToWidthProperty, value);
+        }
+
+        public static readonly StyledProperty<bool> ShowLinkToGraphProperty =
+            AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(ShowLinkToGraph));
+
+        // Draws a line from the last label to the right edge, where CommitGraph continues it to the commit dot.
+        public bool ShowLinkToGraph
+        {
+            get => GetValue(ShowLinkToGraphProperty);
+            set => SetValue(ShowLinkToGraphProperty, value);
+        }
+
         public Models.Decorator DecoratorAt(Point point)
         {
             var x = 0.0;
@@ -250,6 +270,19 @@ namespace SourceGit.Views
 
                 x += item.Width + 4;
             }
+
+            if (ShowLinkToGraph && !allowWrap && DataContext is Models.Commit commit)
+            {
+                // The last label ends 4px before x. The line runs through the middle of the labels,
+                // at the same height as the end of the line drawn by CommitGraph.
+                var lineStart = x - 4;
+                var lineY = 8.5;
+                if (lineStart < Bounds.Width)
+                {
+                    var pen = new Pen(CommitGraph.GetRefLinkBrush(commit.Color, useGraphColor), 1);
+                    context.DrawLine(pen, new Point(lineStart, lineY), new Point(Bounds.Width, lineY));
+                }
+            }
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -263,8 +296,11 @@ namespace SourceGit.Views
                 change.Property == UseCompactBranchNamesProperty ||
                 change.Property == HasSingleRemoteProperty ||
                 change.Property == BackgroundProperty ||
-                change.Property == ShowTagsProperty)
+                change.Property == ShowTagsProperty ||
+                change.Property == FitToWidthProperty)
                 InvalidateMeasure();
+            else if (change.Property == ShowLinkToGraphProperty)
+                InvalidateVisual();
         }
 
         protected override void OnDataContextChanged(EventArgs e)
@@ -300,6 +336,8 @@ namespace SourceGit.Views
             var x = 0.0;
             var allowWrap = AllowWrap;
             var showTags = ShowTags;
+            var fitToWidth = FitToWidth && !allowWrap && !double.IsInfinity(availableSize.Width);
+            var maxWidth = availableSize.Width - 2; // Labels are drawn from x = 1.5, with a 1px border.
             var skippedIdx = new HashSet<int>();
 
             for (var i = 0; i < count; i++)
@@ -378,6 +416,25 @@ namespace SourceGit.Views
                     }
                 }
 
+                if (fitToWidth && x + item.Width > maxWidth)
+                {
+                    // Not enough room left: shorten this label and hide the next ones.
+                    var decorationsWidth = item.Width - item.Label.Width;
+                    var labelMaxWidth = maxWidth - x - decorationsWidth;
+                    if (labelMaxWidth < MIN_SHORTENED_LABEL_WIDTH)
+                    {
+                        _items.Remove(item);
+                        break;
+                    }
+
+                    item.Label.MaxTextWidth = labelMaxWidth;
+                    item.Label.MaxLineCount = 1;
+                    item.Label.Trimming = TextTrimming.CharacterEllipsis;
+                    item.Width = item.Label.Width + decorationsWidth;
+                    x += item.Width + 4;
+                    break;
+                }
+
                 x += item.Width + 4;
                 if (allowWrap)
                 {
@@ -401,6 +458,8 @@ namespace SourceGit.Views
             InvalidateVisual();
             return new Size(requiredWidth, requiredHeight);
         }
+
+        private const double MIN_SHORTENED_LABEL_WIDTH = 16;
 
         private List<RenderItem> _items = new List<RenderItem>();
     }

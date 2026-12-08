@@ -114,7 +114,7 @@ namespace SourceGit.Views
         public HistoriesCommitList()
         {
             SelectionMode = DataGridSelectionMode.Extended;
-            CanUserReorderColumns = false;
+            CanUserReorderColumns = true;
             CanUserResizeColumns = false;
             CanUserSortColumns = false;
             AutoGenerateColumns = false;
@@ -369,9 +369,32 @@ namespace SourceGit.Views
             set => SetAndRaise(IsDetailsPanelExpandedProperty, ref _isDetailsPanelExpanded, value);
         }
 
+        public static readonly DirectProperty<Histories, bool> AreRefsLinkedToGraphProperty =
+            AvaloniaProperty.RegisterDirect<Histories, bool>(
+                nameof(AreRefsLinkedToGraph),
+                static o => o.AreRefsLinkedToGraph,
+                static (o, v) => o.AreRefsLinkedToGraph = v);
+
+        // True when the branch/tag column sits just before the graph column: lines then link the labels to the commit dots.
+        public bool AreRefsLinkedToGraph
+        {
+            get => _areRefsLinkedToGraph;
+            set => SetAndRaise(AreRefsLinkedToGraphProperty, ref _areRefsLinkedToGraph, value);
+        }
+
         public Histories()
         {
             InitializeComponent();
+            ApplySavedColumnLayout();
+
+            // Column resizing is done here rather than by the list: a column it resizes itself can shrink when
+            // the list gets narrow and does not grow back. These handlers run before the column headers, which
+            // use the pointer to reorder the columns.
+            CommitListContainer.AddHandler(PointerPressedEvent, OnCommitListPointerPressed, RoutingStrategies.Tunnel);
+            CommitListContainer.AddHandler(PointerMovedEvent, OnCommitListPointerMoved, RoutingStrategies.Tunnel);
+            CommitListContainer.AddHandler(PointerReleasedEvent, OnCommitListPointerReleased, RoutingStrategies.Tunnel);
+            CommitListContainer.PointerCaptureLost += OnCommitListPointerCaptureLost;
+            CommitListContainer.PointerExited += OnCommitListPointerExited;
         }
 
         public async Task GotoParent()
@@ -458,69 +481,6 @@ namespace SourceGit.Views
                 if (c != null)
                     vm.NavigateTo(c.SHA);
             }
-        }
-
-        protected override void OnDataContextChanged(EventArgs e)
-        {
-            base.OnDataContextChanged(e);
-
-            if (DataContext is ViewModels.Histories vm)
-                CommitListContainer.Columns[1].Width = new(vm.AuthorColumnWidth, DataGridLengthUnitType.Pixel);
-        }
-
-        private void OnCommitListHeaderPointerMoved(object sender, PointerEventArgs e)
-        {
-            if (sender is not Border border)
-                return;
-
-            if (DataContext is not ViewModels.Histories { IsAuthorColumnVisible: true } vm)
-                return;
-
-            var pos = e.GetPosition(border);
-            if (_resizingAuthorColumn)
-            {
-                var posX = CommitListContainer.Columns[0].ActualWidth;
-                var maxW = posX + CommitListContainer.Columns[1].ActualWidth - 100;
-                var delta = posX - pos.X;
-                var w = Math.Max(Math.Min(vm.AuthorColumnWidth + delta, maxW), 80);
-                CommitListContainer.Columns[1].Width = new(w, DataGridLengthUnitType.Pixel);
-                vm.AuthorColumnWidth = w;
-            }
-            else
-            {
-                var dis = CommitListContainer.Columns[0].ActualWidth - 4 - pos.X;
-                if (dis < 4 && dis > -4)
-                {
-                    if (border.Cursor != _resizingCursor)
-                        border.Cursor = _resizingCursor;
-                }
-                else if (border.Cursor != Cursor.Default)
-                {
-                    border.Cursor = Cursor.Default;
-                }
-            }
-        }
-
-        private void OnCommitListHeaderPointerPressed(object sender, PointerPressedEventArgs e)
-        {
-            if (sender is not Border border)
-                return;
-
-            var pos = e.GetPosition(border);
-            var dis = CommitListContainer.Columns[0].ActualWidth - 4 - pos.X;
-            if (dis > 4 || dis < -4)
-                return;
-
-            if (e.GetCurrentPoint(border).Properties.IsLeftButtonPressed)
-            {
-                _resizingAuthorColumn = true;
-                e.Handled = true;
-            }
-        }
-
-        private void OnCommitListHeaderPointerReleased(object sender, PointerReleasedEventArgs e)
-        {
-            _resizingAuthorColumn = false;
         }
 
         private void OnOpenAdvancedOptions(object sender, RoutedEventArgs e)
@@ -779,13 +739,233 @@ namespace SourceGit.Views
 
             IsScrollToTopVisible = startY >= rowHeight;
 
-            var clipWidth = dataGrid.Columns[0].ActualWidth - 4;
-            var lastLayout = CommitGraph.Layout;
-            if (lastLayout == null ||
-                Math.Abs(lastLayout.StartY - startY) > 0.01 ||
-                Math.Abs(lastLayout.ClipWidth - clipWidth) > 0.01 ||
-                Math.Abs(lastLayout.RowHeight - rowHeight) > 0.01)
-                CommitGraph.Layout = new(startY, clipWidth, rowHeight);
+            // The graph is drawn over the list: find where its column, and the ones around it, are now.
+            var graphX = 0.0;
+            var graphWidth = 0.0;
+            var subjectRight = 0.0;
+            var rowWidth = 0.0;
+            var areRefsLinkedToGraph = false;
+            string previousColumnName = null;
+
+            foreach (var column in GetColumnsInDisplayOrder())
+            {
+                if (!column.IsVisible)
+                    continue;
+
+                var name = column.Tag as string;
+                if (name == GRAPH_COLUMN)
+                {
+                    graphX = rowWidth;
+                    graphWidth = column.ActualWidth;
+                    areRefsLinkedToGraph = previousColumnName == REFS_COLUMN;
+                }
+                else if (name == SUBJECT_COLUMN)
+                {
+                    subjectRight = rowWidth + column.ActualWidth;
+                }
+
+                rowWidth += column.ActualWidth;
+                previousColumnName = name;
+            }
+
+            AreRefsLinkedToGraph = areRefsLinkedToGraph;
+
+            var layout = new Models.CommitGraphLayout(startY, rowHeight, graphX, graphWidth, rowWidth, subjectRight, areRefsLinkedToGraph);
+            if (CommitGraph.Layout != layout)
+                CommitGraph.Layout = layout;
+
+            UpdateColumnHeaders();
+        }
+
+        private void OnCommitListColumnReordered(object sender, DataGridColumnEventArgs e)
+        {
+            var order = new List<string>();
+            foreach (var column in GetColumnsInDisplayOrder())
+                order.Add(column.Tag as string);
+
+            ViewModels.Preferences.Instance.HistoryColumnOrder = order;
+        }
+
+        private void OnCommitListPointerPressed(object sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(CommitListContainer).Properties.IsLeftButtonPressed)
+                return;
+
+            var resize = FindColumnResizeAt(e.GetPosition(CommitListContainer));
+            if (resize == null)
+                return;
+
+            _columnResize = resize;
+            e.Pointer.Capture(CommitListContainer);
+            e.Handled = true;
+        }
+
+        private void OnCommitListPointerMoved(object sender, PointerEventArgs e)
+        {
+            var position = e.GetPosition(CommitListContainer);
+
+            if (_columnResize != null)
+            {
+                var resize = _columnResize;
+                var maxWidth = Math.Max(resize.Column.MinWidth, resize.MaxWidth);
+                var width = resize.StartWidth + (position.X - resize.StartX) * resize.Direction;
+                width = Math.Clamp(width, resize.Column.MinWidth, maxWidth);
+                resize.Column.Width = new DataGridLength(width, DataGridLengthUnitType.Pixel);
+                e.Handled = true;
+                return;
+            }
+
+            // While a header is dragged (to reorder the columns), the cursor stays as it is.
+            if (e.GetCurrentPoint(CommitListContainer).Properties.IsLeftButtonPressed)
+                return;
+
+            var cursor = FindColumnResizeAt(position) != null ? _resizeCursor : null;
+            if (CommitListContainer.Cursor != cursor)
+                CommitListContainer.Cursor = cursor;
+        }
+
+        private void OnCommitListPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            if (_columnResize == null)
+                return;
+
+            EndColumnResize();
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        private void OnCommitListPointerCaptureLost(object sender, PointerCaptureLostEventArgs e)
+        {
+            if (_columnResize != null)
+                EndColumnResize();
+        }
+
+        private void OnCommitListPointerExited(object sender, PointerEventArgs e)
+        {
+            if (_columnResize == null)
+                CommitListContainer.Cursor = null;
+        }
+
+        private void EndColumnResize()
+        {
+            var column = _columnResize.Column;
+            _columnResize = null;
+
+            if (column.Tag is string name)
+                ViewModels.Preferences.Instance.HistoryColumnWidths[name] = column.Width.Value;
+        }
+
+        // The column resized by dragging the separator under the pointer, if it is on one in the header row.
+        // The commit message column takes the remaining space, so the column resized is the one on the far side
+        // of the separator from it: the separator then follows the pointer.
+        private ColumnResize FindColumnResizeAt(Point position)
+        {
+            if (position.Y < 0 || position.Y > CommitListContainer.ColumnHeaderHeight)
+                return null;
+
+            var visibleColumns = new List<DataGridColumn>();
+            foreach (var column in GetColumnsInDisplayOrder())
+            {
+                if (column.IsVisible)
+                    visibleColumns.Add(column);
+            }
+
+            var subjectIndex = visibleColumns.FindIndex(column => column.Width.IsStar);
+            if (subjectIndex < 0)
+                return null;
+
+            var separatorX = 0.0;
+            for (var i = 0; i < visibleColumns.Count - 1; i++)
+            {
+                separatorX += visibleColumns[i].ActualWidth;
+                if (Math.Abs(position.X - separatorX) > COLUMN_RESIZE_GRIP)
+                    continue;
+
+                var subject = visibleColumns[subjectIndex];
+                var resized = i < subjectIndex ? visibleColumns[i] : visibleColumns[i + 1];
+                return new ColumnResize()
+                {
+                    Column = resized,
+                    Direction = i < subjectIndex ? 1 : -1,
+                    StartX = position.X,
+                    StartWidth = resized.ActualWidth,
+                    MaxWidth = resized.ActualWidth + Math.Max(0, subject.ActualWidth - subject.MinWidth),
+                };
+            }
+
+            return null;
+        }
+
+        private void ApplySavedColumnLayout()
+        {
+            var preferences = ViewModels.Preferences.Instance;
+            var columns = CommitListContainer.Columns;
+
+            // Each saved column takes the next position. Unknown and repeated names are skipped.
+            var placedColumns = new HashSet<DataGridColumn>();
+            foreach (var name in preferences.HistoryColumnOrder)
+            {
+                var column = FindColumn(name);
+                if (column == null || !placedColumns.Add(column))
+                    continue;
+
+                column.DisplayIndex = placedColumns.Count - 1;
+            }
+
+            foreach (var column in columns)
+            {
+                if (column.Width.IsStar || column.Tag is not string name)
+                    continue;
+
+                if (preferences.HistoryColumnWidths.TryGetValue(name, out var width))
+                    column.Width = new DataGridLength(width, DataGridLengthUnitType.Pixel);
+            }
+        }
+
+        // The search and options buttons sit over the left end of the header row: the title of the first
+        // column moves away from them. The last column needs no separator.
+        private void UpdateColumnHeaders()
+        {
+            DataGridColumn firstColumn = null;
+            DataGridColumn lastColumn = null;
+            foreach (var column in GetColumnsInDisplayOrder())
+            {
+                if (!column.IsVisible)
+                    continue;
+
+                firstColumn ??= column;
+                lastColumn = column;
+            }
+
+            foreach (var column in CommitListContainer.Columns)
+            {
+                if (column.Header is not TextBlock title)
+                    continue;
+
+                title.Padding = column == firstColumn ? new Thickness(HEADER_BUTTONS_WIDTH, 0, 0, 0) : new Thickness(0);
+
+                var header = title.FindAncestorOfType<DataGridColumnHeader>();
+                if (header != null)
+                    header.AreSeparatorsVisible = column != lastColumn;
+            }
+        }
+
+        private DataGridColumn FindColumn(string name)
+        {
+            foreach (var column in CommitListContainer.Columns)
+            {
+                if (column.Tag as string == name)
+                    return column;
+            }
+
+            return null;
+        }
+
+        private List<DataGridColumn> GetColumnsInDisplayOrder()
+        {
+            var columns = new List<DataGridColumn>(CommitListContainer.Columns);
+            columns.Sort((l, r) => l.DisplayIndex.CompareTo(r.DisplayIndex));
+            return columns;
         }
 
         private void OnScrollToTopPointerPressed(object sender, PointerPressedEventArgs e)
@@ -1994,7 +2174,25 @@ namespace SourceGit.Views
         private AvaloniaList<Models.IssueTracker> _issueTrackers = null;
         private bool _isScrollToTopVisible = false;
         private bool _isDetailsPanelExpanded = true;
-        private bool _resizingAuthorColumn = false;
-        private Cursor _resizingCursor = new(StandardCursorType.SizeWestEast);
+        private bool _areRefsLinkedToGraph = false;
+        private ColumnResize _columnResize = null;
+        private readonly Cursor _resizeCursor = new(StandardCursorType.SizeWestEast);
+
+        private class ColumnResize
+        {
+            public DataGridColumn Column { get; init; }
+            public int Direction { get; init; } // 1 if the column is on the left of the separator, -1 otherwise.
+            public double StartX { get; init; }
+            public double StartWidth { get; init; }
+            public double MaxWidth { get; init; }
+        }
+
+        // Column tags, as set in Histories.axaml.
+        private const string REFS_COLUMN = "Refs";
+        private const string GRAPH_COLUMN = "Graph";
+        private const string SUBJECT_COLUMN = "Subject";
+
+        private const double HEADER_BUTTONS_WIDTH = 48;
+        private const double COLUMN_RESIZE_GRIP = 4;
     }
 }
