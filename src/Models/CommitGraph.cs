@@ -19,7 +19,7 @@ namespace SourceGit.Models
 
     public class CommitGraph
     {
-        public static void SetDefaultPens(double thickness = 2.5)
+        public static void SetDefaultPens(double thickness = 2)
         {
             SetPens(s_defaultPenColors, thickness);
         }
@@ -82,8 +82,8 @@ namespace SourceGit.Models
         public static CommitGraph Generate(List<Commit> commits, bool firstParentOnlyEnabled, CommitGraphHighlighting highlighting, HashSet<string> highlightExtraCommits)
         {
             // Lanes are wide enough to hold an avatar bubble (see Views.CommitGraph).
-            const double unitWidth = 26;
-            const double halfWidth = 13;
+            const double unitWidth = 22;
+            const double halfWidth = 11;
             const double unitHeight = 1;
             const double halfHeight = 0.5;
 
