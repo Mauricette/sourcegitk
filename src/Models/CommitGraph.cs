@@ -6,7 +6,16 @@ using Avalonia.Media;
 
 namespace SourceGit.Models
 {
-    public record CommitGraphLayout(double StartY, double ClipWidth, double RowHeight);
+    // Where the history list shows the graph. The columns can be resized and reordered, so every
+    // horizontal position is measured from the left edge of the list.
+    public record CommitGraphLayout(
+        double StartY,
+        double RowHeight,
+        double GraphX,
+        double GraphWidth,
+        double RowWidth,
+        double DateLabelsRight,
+        bool AreRefsLinkedToGraph);
 
     public enum CommitGraphHighlighting
     {
@@ -72,6 +81,7 @@ namespace SourceGit.Models
             public Point Center;
             public int Color;
             public bool IsHighlighted;
+            public Commit Commit;
         }
 
         public List<Path> Paths { get; } = [];
@@ -80,8 +90,9 @@ namespace SourceGit.Models
 
         public static CommitGraph Generate(List<Commit> commits, bool firstParentOnlyEnabled, CommitGraphHighlighting highlighting, HashSet<string> highlightExtraCommits)
         {
-            const double unitWidth = 12;
-            const double halfWidth = 6;
+            // Lanes are wide enough to hold an avatar bubble (see Views.CommitGraph).
+            const double unitWidth = 22;
+            const double halfWidth = 11;
             const double unitHeight = 1;
             const double halfHeight = 0.5;
 
@@ -101,7 +112,6 @@ namespace SourceGit.Models
 
                 // Find first curves that links to this commit and marks others that links to this commit ended.
                 var offsetX = 4 - halfWidth;
-                var maxOffsetOld = unsolved.Count > 0 ? unsolved[^1].LastX : offsetX + unitWidth;
                 var isHighlighted = defHighlighting;
                 foreach (var l in unsolved)
                 {
@@ -205,7 +215,7 @@ namespace SourceGit.Models
                 // Calculate link position of this commit.
                 var position = new Point(major?.LastX ?? offsetX, offsetY);
                 var dotColor = major?.Path.Color ?? 0;
-                var anchor = new Dot() { Center = position, Color = dotColor, IsHighlighted = isHighlighted };
+                var anchor = new Dot() { Center = position, Color = dotColor, IsHighlighted = isHighlighted, Commit = commit };
                 if (commit.IsCurrentHead)
                     anchor.Type = DotType.Head;
                 else if (commit.Parents.Count > 1)
@@ -254,9 +264,8 @@ namespace SourceGit.Models
                     }
                 }
 
-                // Margins & colors (used by Views.Histories).
+                // Colors (used by Views.Histories).
                 commit.Color = dotColor;
-                commit.LeftMargin = Math.Max(offsetX, maxOffsetOld) + halfWidth + 2;
             }
 
             // Deal with curves haven't ended yet.
@@ -429,17 +438,18 @@ namespace SourceGit.Models
         private static int s_penCount = 0;
         private static Pen[] s_pens = [];
         private static readonly Pen s_fallbackPen = new Pen(Brushes.Gray, 2);
+        // Vivid but flat palette, tuned for a dark background.
         private static readonly List<Color> s_defaultPenColors = [
-            Colors.Orange,
-            Colors.ForestGreen,
-            Colors.Turquoise,
-            Colors.Olive,
-            Colors.Magenta,
-            Colors.Red,
-            Colors.Khaki,
-            Colors.Lime,
-            Colors.RoyalBlue,
-            Colors.Teal,
+            Color.Parse("#15A0BF"), // teal
+            Color.Parse("#0669F7"), // blue
+            Color.Parse("#8E00C2"), // purple
+            Color.Parse("#C517B6"), // magenta
+            Color.Parse("#D90171"), // pink
+            Color.Parse("#CD0101"), // red
+            Color.Parse("#F25D2E"), // orange
+            Color.Parse("#F2CA33"), // yellow
+            Color.Parse("#7BD938"), // green
+            Color.Parse("#2ECE9D"), // mint
         ];
     }
 }

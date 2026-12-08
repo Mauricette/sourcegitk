@@ -156,7 +156,7 @@
 
               <!-- Name -->
               <TextBlock Grid.Column="1"
-                         FontWeight="{Binding IsCurrent, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"
+                         FontWeight="{Binding IsCurrent, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
                          TextTrimming="CharacterEllipsis">
                 <Run Text="{Binding Name}"/>
                 <Run Text="{Binding BranchesCount}" Foreground="{DynamicResource Brush.FG2}"/>

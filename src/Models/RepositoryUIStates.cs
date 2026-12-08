@@ -19,13 +19,13 @@ namespace SourceGit.Models
         {
             get;
             set;
-        } = true;
+        } = false;
 
         public bool IsSHAColumnVisibleInHistory
         {
             get;
             set;
-        } = true;
+        } = false;
 
         public bool IsAuthorTimeColumnVisibleInHistory
         {
@@ -37,13 +37,7 @@ namespace SourceGit.Models
         {
             get;
             set;
-        } = true;
-
-        public double AuthorColumnWidth
-        {
-            get;
-            set;
-        } = 120;
+        } = false;
 
         public bool EnableTopoOrderInHistory
         {

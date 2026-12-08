@@ -36,27 +36,27 @@
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
-      <Color x:Key="Color.Window">#FF252525</Color>
+      <Color x:Key="Color.Window">#FF292C33</Color>
       <Color x:Key="Color.WindowBorder">#FF606060</Color>
-      <Color x:Key="Color.TitleBar">#FF1F1F1F</Color>
-      <Color x:Key="Color.ToolBar">#FF2F2F2F</Color>
-      <Color x:Key="Color.Popup">#FF2B2B2B</Color>
-      <Color x:Key="Color.PopupBorder">#FF393939</Color>
-      <Color x:Key="Color.Contents">#FF1C1C1C</Color>
+      <Color x:Key="Color.TitleBar">#FF1F2126</Color>
+      <Color x:Key="Color.ToolBar">#FF2F333A</Color>
+      <Color x:Key="Color.Popup">#FF2D3139</Color>
+      <Color x:Key="Color.PopupBorder">#FF3D424D</Color>
+      <Color x:Key="Color.Contents">#FF212329</Color>
       <Color x:Key="Color.Badge">#FF8F8F8F</Color>
       <Color x:Key="Color.BadgeFG">#FFE0E0E0</Color>
       <Color x:Key="Color.Conflict">#FFFAFAD2</Color>
       <Color x:Key="Color.Conflict.Foreground">#FF252525</Color>
       <Color x:Key="Color.Conflict.MineBG">#400078D7</Color>
       <Color x:Key="Color.Conflict.TheirsBG">#40FF8C00</Color>
-      <Color x:Key="Color.Border0">#FF181818</Color>
+      <Color x:Key="Color.Border0">#FF17191D</Color>
       <Color x:Key="Color.Border1">#FF7C7C7C</Color>
-      <Color x:Key="Color.Border2">#FF404040</Color>
-      <Color x:Key="Color.FlatButton.Background">#FF303030</Color>
-      <Color x:Key="Color.FlatButton.BackgroundHovered">#FF333333</Color>
-      <Color x:Key="Color.FlatButton.FloatingBorder">#FF4F4F4F</Color>
-      <Color x:Key="Color.FG1">#FFDFDFDF</Color>
-      <Color x:Key="Color.FG2">#FF9F9F9F</Color>
+      <Color x:Key="Color.Border2">#FF3B404A</Color>
+      <Color x:Key="Color.FlatButton.Background">#FF30343C</Color>
+      <Color x:Key="Color.FlatButton.BackgroundHovered">#FF383D46</Color>
+      <Color x:Key="Color.FlatButton.FloatingBorder">#FF4A505B</Color>
+      <Color x:Key="Color.FG1">#FFCDD0D5</Color>
+      <Color x:Key="Color.FG2">#FF8A90A0</Color>
       <Color x:Key="Color.Diff.EmptyBG">#3C000000</Color>
       <Color x:Key="Color.Diff.AddedBG">#C03A5C3F</Color>
       <Color x:Key="Color.Diff.DeletedBG">#C0633F3E</Color>
@@ -64,9 +64,9 @@
       <Color x:Key="Color.Diff.DeletedHighlight">#A09F4247</Color>
       <Color x:Key="Color.Diff.BlockBorderHighlight">DarkCyan</Color>
       <Color x:Key="Color.Link">#4DAAFC</Color>
-      <Color x:Key="Color.InlineCode">#FF383838</Color>
+      <Color x:Key="Color.InlineCode">#FF33373F</Color>
       <Color x:Key="Color.InlineCodeFG">#FFF0F0F0</Color>
-      <Color x:Key="Color.SubPanel">#FF272727</Color>
+      <Color x:Key="Color.SubPanel">#FF25282E</Color>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

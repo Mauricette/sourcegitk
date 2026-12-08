@@ -474,6 +474,19 @@ namespace SourceGit.ViewModels
             set;
         } = [];
 
+        // The history columns, in display order, and the widths given to them: they can be reordered and resized.
+        public List<string> HistoryColumnOrder
+        {
+            get;
+            set;
+        } = [];
+
+        public Dictionary<string, double> HistoryColumnWidths
+        {
+            get;
+            set;
+        } = new();
+
         public double LastCheckUpdateTime
         {
             get => _lastCheckUpdateTime;
@@ -819,7 +832,7 @@ namespace SourceGit.ViewModels
         private string _ignoreUpdateTag = string.Empty;
 
         private bool _showTagsInGraph = true;
-        private bool _useTwoColumnsLayoutInHistories = false;
+        private bool _useTwoColumnsLayoutInHistories = true;
         private bool _displayTimeAsPeriodInHistories = false;
         private bool _useSideBySideDiff = false;
         private bool _ignoreWhitespaceChangesInDiff = false;

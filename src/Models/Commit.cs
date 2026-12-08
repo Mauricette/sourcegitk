@@ -21,12 +21,12 @@ namespace SourceGit.Models
         public User Committer { get; set; } = User.Invalid;
         public ulong CommitterTime { get; set; } = 0;
         public string Subject { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
         public List<string> Parents { get; set; } = new();
         public List<Decorator> Decorators { get; set; } = new();
 
         public bool IsMerged { get; set; } = false;
         public int Color { get; set; } = 0;
-        public double LeftMargin { get; set; } = 0;
 
         public bool IsHighlightedInGraph
         {
@@ -50,6 +50,35 @@ namespace SourceGit.Models
                 return tagDecorator.Name;
 
             return SHA[..10];
+        }
+
+        public void ParseDescription(string body)
+        {
+            // One-line preview of the message body: lines of a paragraph are joined with a space,
+            // paragraphs with " | ".
+            var paragraphs = new List<string>();
+            var paragraph = new List<string>();
+            foreach (var rawLine in body.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.Length > 0)
+                {
+                    paragraph.Add(line);
+                    continue;
+                }
+
+                if (paragraph.Count > 0)
+                {
+                    paragraphs.Add(string.Join(' ', paragraph));
+                    paragraph.Clear();
+                }
+            }
+
+            if (paragraph.Count > 0)
+                paragraphs.Add(string.Join(' ', paragraph));
+
+            var preview = string.Join(" | ", paragraphs);
+            Description = preview.Length > MAX_DESCRIPTION_LENGTH ? preview[..MAX_DESCRIPTION_LENGTH] : preview;
         }
 
         public void ParseParents(string data)
@@ -124,6 +153,8 @@ namespace SourceGit.Models
                 return NumericSort.Compare(l.Name, r.Name);
             });
         }
+
+        private const int MAX_DESCRIPTION_LENGTH = 200;
 
         private bool _isHighlightedInGraph = false;
     }

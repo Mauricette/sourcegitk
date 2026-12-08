@@ -7,8 +7,8 @@ namespace SourceGit.Converters
 {
     public static class BoolConverters
     {
-        public static readonly FuncValueConverter<bool, FontWeight> IsBoldToFontWeight =
-            new(x => x ? FontWeight.Bold : FontWeight.Regular);
+        public static readonly FuncValueConverter<bool, FontWeight> IsCurrentToFontWeight =
+            new(x => x ? FontWeight.Medium : FontWeight.Regular);
 
         public static readonly FuncValueConverter<bool, double> IsMergedToOpacity =
             new(x => x ? 1 : 0.65);
