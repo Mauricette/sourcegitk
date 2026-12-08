@@ -1,10 +1,15 @@
-﻿using Avalonia;
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 namespace SourceGit.Views
 {
-    public class CommitGraph : Control
+    public class CommitGraph : Control, Models.IAvatarHost
     {
         public static readonly DirectProperty<CommitGraph, Models.CommitGraph> GraphProperty =
             AvaloniaProperty.RegisterDirect<CommitGraph, Models.CommitGraph>(
@@ -167,38 +172,142 @@ namespace SourceGit.Views
 
         private void DrawAnchors(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
         {
-            var dotFill = DotBrush;
-            var dotFillPen = new Pen(dotFill, 2);
+            var background = DotBrush;
             var grayedPen = new Pen(Brushes.Gray, Models.CommitGraph.GetPen(0).Thickness);
 
             foreach (var dot in graph.Dots)
             {
                 var center = new Point(dot.Center.X, dot.Center.Y * rowHeight);
 
-                if (center.Y < top)
+                if (center.Y < top - BUBBLE_RADIUS)
                     continue;
                 if (center.Y > bottom)
                     break;
 
                 var pen = dot.IsHighlighted ? Models.CommitGraph.GetPen(dot.Color) : grayedPen;
-                switch (dot.Type)
+
+                // Merge commits stay discreet: a small plain dot instead of an avatar.
+                if (dot.Type == Models.CommitGraph.DotType.Merge)
                 {
-                    case Models.CommitGraph.DotType.Head:
-                        context.DrawEllipse(dotFill, pen, center, 6, 6);
-                        context.DrawEllipse(pen.Brush, null, center, 3, 3);
-                        break;
-                    case Models.CommitGraph.DotType.Merge:
-                        context.DrawEllipse(pen.Brush, null, center, 6, 6);
-                        context.DrawLine(dotFillPen, new Point(center.X, center.Y - 3), new Point(center.X, center.Y + 3));
-                        context.DrawLine(dotFillPen, new Point(center.X - 3, center.Y), new Point(center.X + 3, center.Y));
-                        break;
-                    default:
-                        context.DrawEllipse(dotFill, pen, center, 3, 3);
-                        break;
+                    context.DrawEllipse(pen.Brush, null, center, MERGE_RADIUS, MERGE_RADIUS);
+                    continue;
+                }
+
+                if (dot.IsHighlighted)
+                {
+                    DrawAvatarBubble(context, dot, center, pen, background);
+                }
+                else
+                {
+                    using (context.PushOpacity(0.4))
+                        DrawAvatarBubble(context, dot, center, pen, background);
                 }
             }
         }
 
+        private void DrawAvatarBubble(DrawingContext context, Models.CommitGraph.Dot dot, Point center, Pen pen, IBrush background)
+        {
+            var color = GetPenColor(pen);
+            var isHead = dot.Type == Models.CommitGraph.DotType.Head;
+
+            // Bubble content: the author's avatar, or their initials if no avatar is available.
+            var contentRadius = BUBBLE_RADIUS - 1;
+            var contentRect = new Rect(center.X - contentRadius, center.Y - contentRadius, contentRadius * 2, contentRadius * 2);
+            context.DrawEllipse(background, null, center, contentRadius, contentRadius);
+
+            var avatar = GetAvatar(dot.Author);
+            if (avatar != null)
+            {
+                using (context.PushGeometryClip(new EllipseGeometry(contentRect)))
+                    context.DrawImage(avatar, contentRect);
+            }
+            else
+            {
+                DrawInitials(context, dot.Author, center, color);
+            }
+
+            // Colored ring, in the color of the branch lane.
+            var ringPen = new Pen(pen.Brush, isHead ? 3 : 2);
+            context.DrawEllipse(null, ringPen, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
+        }
+
+        private static void DrawInitials(DrawingContext context, Models.User author, Point center, Color color)
+        {
+            var initials = GetInitials(author?.Name);
+            var label = new FormattedText(
+                initials,
+                CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                new Typeface("fonts:SourceGit#JetBrains Mono NL", FontStyle.Normal, FontWeight.Bold),
+                9,
+                new SolidColorBrush(color));
+
+            var origin = new Point(center.X - label.Width * 0.5, center.Y - label.Height * 0.5);
+            context.DrawText(label, origin);
+        }
+
+        private static string GetInitials(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return "?";
+
+            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var first = char.ToUpperInvariant(parts[0][0]);
+            if (parts.Length == 1)
+                return first.ToString();
+
+            var last = char.ToUpperInvariant(parts[^1][0]);
+            return $"{first}{last}";
+        }
+
+        private static Color GetPenColor(Pen pen)
+        {
+            if (pen.Brush is ISolidColorBrush solid)
+                return solid.Color;
+
+            return Colors.Gray;
+        }
+
+        private Bitmap GetAvatar(Models.User author)
+        {
+            if (author == null || string.IsNullOrEmpty(author.Email))
+                return null;
+
+            // Ask the avatar manager only once per email: it may hit the disk.
+            // A null entry means "requested, not available yet"; OnAvatarResourceChanged fills it later.
+            if (_avatars.TryGetValue(author.Email, out var cached))
+                return cached;
+
+            var avatar = Models.AvatarManager.Instance.Request(author.Email, false);
+            _avatars[author.Email] = avatar;
+            return avatar;
+        }
+
+        public void OnAvatarResourceChanged(string email, Bitmap image)
+        {
+            if (!_avatars.ContainsKey(email))
+                return;
+
+            _avatars[email] = image;
+            InvalidateVisual();
+        }
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            Models.AvatarManager.Instance.Subscribe(this);
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnDetachedFromVisualTree(e);
+            Models.AvatarManager.Instance.Unsubscribe(this);
+        }
+
+        private const double BUBBLE_RADIUS = 10;
+        private const double MERGE_RADIUS = 4;
+
+        private readonly Dictionary<string, Bitmap> _avatars = new Dictionary<string, Bitmap>();
         private Models.CommitGraph _graph = null;
         private Models.CommitGraphLayout _layout = null;
     }

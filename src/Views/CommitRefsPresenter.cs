@@ -202,7 +202,7 @@ namespace SourceGit.Views
                         if (bg != null)
                             context.DrawRectangle(bg, null, entireRect);
 
-                        using (context.PushOpacity(.6))
+                        using (context.PushOpacity(.4))
                             context.DrawRectangle(item.Brush, null, entireRect);
                     }
                 }
