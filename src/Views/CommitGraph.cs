@@ -223,7 +223,9 @@ namespace SourceGit.Views
             }
             else
             {
-                DrawInitials(context, dot.Author, center, color);
+                // No avatar: a disc filled with the lane color, with the author's initials on it.
+                context.DrawEllipse(pen.Brush, null, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
+                DrawInitials(context, dot.Author, center, GetInitialsColor(color));
             }
 
             // Colored ring, in the color of the branch lane.
@@ -231,16 +233,16 @@ namespace SourceGit.Views
             context.DrawEllipse(null, ringPen, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
         }
 
-        private static void DrawInitials(DrawingContext context, Models.User author, Point center, Color color)
+        private static void DrawInitials(DrawingContext context, Models.User author, Point center, Color textColor)
         {
             var initials = GetInitials(author?.Name);
             var label = new FormattedText(
                 initials,
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                new Typeface("fonts:SourceGit#JetBrains Mono NL", FontStyle.Normal, FontWeight.Bold),
+                new Typeface("fonts:Inter#Inter", FontStyle.Normal, FontWeight.Bold),
                 9,
-                new SolidColorBrush(color));
+                new SolidColorBrush(textColor));
 
             var origin = new Point(center.X - label.Width * 0.5, center.Y - label.Height * 0.5);
             context.DrawText(label, origin);
@@ -258,6 +260,16 @@ namespace SourceGit.Views
 
             var last = char.ToUpperInvariant(parts[^1][0]);
             return $"{first}{last}";
+        }
+
+        private static Color GetInitialsColor(Color fill)
+        {
+            // Dark text on light lane colors (yellow, green, mint), white text on the others.
+            var luminance = (0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B) / 255;
+            if (luminance > 0.55)
+                return Color.FromRgb(0x1B, 0x1D, 0x23);
+
+            return Colors.White;
         }
 
         private static Color GetPenColor(Pen pen)
