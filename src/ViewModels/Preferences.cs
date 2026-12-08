@@ -474,6 +474,19 @@ namespace SourceGit.ViewModels
             set;
         } = [];
 
+        // The history columns, in display order, and the widths given to them: they can be reordered and resized.
+        public List<string> HistoryColumnOrder
+        {
+            get;
+            set;
+        } = [];
+
+        public Dictionary<string, double> HistoryColumnWidths
+        {
+            get;
+            set;
+        } = new();
+
         public double LastCheckUpdateTime
         {
             get => _lastCheckUpdateTime;
