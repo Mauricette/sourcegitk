@@ -107,6 +107,27 @@ namespace SourceGit.Views
             set => SetAndRaise(SubjectProperty, ref _subject, value);
         }
 
+        public static readonly StyledProperty<IBrush> DescriptionForegroundProperty =
+            AvaloniaProperty.Register<CommitSubjectPresenter, IBrush>(nameof(DescriptionForeground), Brushes.Gray);
+
+        public IBrush DescriptionForeground
+        {
+            get => GetValue(DescriptionForegroundProperty);
+            set => SetValue(DescriptionForegroundProperty, value);
+        }
+
+        public static readonly DirectProperty<CommitSubjectPresenter, string> DescriptionProperty =
+            AvaloniaProperty.RegisterDirect<CommitSubjectPresenter, string>(
+                nameof(Description),
+                static o => o.Description,
+                static (o, v) => o.Description = v);
+
+        public string Description
+        {
+            get => _description;
+            set => SetAndRaise(DescriptionProperty, ref _description, value);
+        }
+
         public static readonly DirectProperty<CommitSubjectPresenter, AvaloniaList<Models.IssueTracker>> IssueTrackersProperty =
             AvaloniaProperty.RegisterDirect<CommitSubjectPresenter, AvaloniaList<Models.IssueTracker>>(
                 nameof(IssueTrackers),
@@ -145,6 +166,17 @@ namespace SourceGit.Views
                 {
                     if (inline.X > width)
                         break;
+
+                    if (inline == _descriptionInline)
+                    {
+                        var availableWidth = width - inline.X;
+                        if (availableWidth < 1)
+                            continue;
+
+                        inline.Text.MaxTextWidth = availableWidth;
+                        context.DrawText(inline.Text, new Point(inline.X, (height - inline.Text.Height) * 0.5));
+                        continue;
+                    }
 
                     if (inline.Element is { Type: Models.InlineElementType.Code })
                     {
@@ -185,7 +217,9 @@ namespace SourceGit.Views
 
                 OnIssueTrackersChanged(null, null);
             }
-            else if (change.Property == FontFamilyProperty ||
+            else if (change.Property == DescriptionProperty ||
+                change.Property == DescriptionForegroundProperty ||
+                change.Property == FontFamilyProperty ||
                 change.Property == CodeFontFamilyProperty ||
                 change.Property == FontSizeProperty ||
                 change.Property == FontWeightProperty ||
@@ -311,6 +345,7 @@ namespace SourceGit.Views
         private void GenerateFormattedTextElements()
         {
             _inlines.Clear();
+            _descriptionInline = null;
 
             var subject = Subject;
             if (string.IsNullOrEmpty(subject))
@@ -394,7 +429,25 @@ namespace SourceGit.Views
                         foreground);
 
                 _inlines.Add(new Inline(x, normal, null));
+                x += normal.WidthIncludingTrailingWhitespace;
             }
+
+            var description = Description;
+            if (string.IsNullOrEmpty(description))
+                return;
+
+            var descriptionText = new FormattedText(
+                description,
+                CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                new Typeface(fontFamily),
+                fontSize,
+                DescriptionForeground);
+            descriptionText.MaxLineCount = 1;
+            descriptionText.Trimming = TextTrimming.CharacterEllipsis;
+
+            _descriptionInline = new Inline(x + DESCRIPTION_SPACING, descriptionText, null);
+            _inlines.Add(_descriptionInline);
         }
 
         private void ClearHoveredIssueLink()
@@ -424,7 +477,11 @@ namespace SourceGit.Views
             }
         }
 
+        private const double DESCRIPTION_SPACING = 10;
+
         private string _subject = string.Empty;
+        private string _description = string.Empty;
+        private Inline _descriptionInline = null;
         private AvaloniaList<Models.IssueTracker> _issueTrackers = null;
         private Models.InlineElementCollector _elements = new();
         private Models.InlineElement _lastHover = null;

@@ -44,6 +44,24 @@ namespace SourceGit.Views
             set => SetValue(DotBrushProperty, value);
         }
 
+        public static readonly StyledProperty<IBrush> DateSeparatorBrushProperty =
+            AvaloniaProperty.Register<CommitGraph, IBrush>(nameof(DateSeparatorBrush), Brushes.Gray);
+
+        public IBrush DateSeparatorBrush
+        {
+            get => GetValue(DateSeparatorBrushProperty);
+            set => SetValue(DateSeparatorBrushProperty, value);
+        }
+
+        public static readonly StyledProperty<IBrush> DateLabelForegroundProperty =
+            AvaloniaProperty.Register<CommitGraph, IBrush>(nameof(DateLabelForeground), Brushes.White);
+
+        public IBrush DateLabelForeground
+        {
+            get => GetValue(DateLabelForegroundProperty);
+            set => SetValue(DateLabelForegroundProperty, value);
+        }
+
         public override void Render(DrawingContext context)
         {
             base.Render(context);
@@ -56,12 +74,16 @@ namespace SourceGit.Views
             var clipHeight = Bounds.Height;
             var rowHeight = _layout.RowHeight;
             var endY = startY + clipHeight + 28;
+            var dateGroups = FindDateGroupStarts(_graph, startY, endY, rowHeight);
 
             using (context.PushClip(new Rect(0, 0, clipWidth, clipHeight)))
             using (context.PushTransform(Matrix.CreateTranslation(0, -startY)))
             {
+                DrawRowBands(context, _graph, startY, endY, rowHeight);
+                DrawDateSeparators(context, dateGroups, clipWidth);
                 DrawCurves(context, _graph, startY, endY, rowHeight);
                 DrawAnchors(context, _graph, startY, endY, rowHeight);
+                DrawDateLabels(context, dateGroups, startY, clipWidth);
             }
         }
 
@@ -71,8 +93,138 @@ namespace SourceGit.Views
 
             if (change.Property == GraphProperty ||
                 change.Property == LayoutProperty ||
-                change.Property == DotBrushProperty)
+                change.Property == DotBrushProperty ||
+                change.Property == DateSeparatorBrushProperty ||
+                change.Property == DateLabelForegroundProperty)
                 InvalidateVisual();
+        }
+
+        // A translucent band in the lane color, from the commit dot to the start of the row's text,
+        // ended by a solid bar (GitKraken-like).
+        private static void DrawRowBands(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
+        {
+            foreach (var dot in graph.Dots)
+            {
+                var centerY = dot.Center.Y * rowHeight;
+
+                if (centerY < top - rowHeight)
+                    continue;
+                if (centerY > bottom)
+                    break;
+
+                var bandStart = dot.Center.X;
+                var bandEnd = dot.Commit.LeftMargin;
+                if (bandEnd <= bandStart)
+                    continue;
+
+                var color = dot.IsHighlighted ? GetPenColor(Models.CommitGraph.GetPen(dot.Color)) : Colors.Gray;
+                var bandTop = centerY - rowHeight * 0.5 + 1;
+                var bandHeight = rowHeight - 2;
+
+                var band = new Rect(bandStart, bandTop, bandEnd - bandStart, bandHeight);
+                context.FillRectangle(new SolidColorBrush(color, BAND_OPACITY), band);
+
+                var bar = new Rect(bandEnd - BAND_BAR_WIDTH, bandTop, BAND_BAR_WIDTH, bandHeight);
+                context.FillRectangle(new SolidColorBrush(color), bar);
+            }
+        }
+
+        // Rows that start a new date group ("Today", "Yesterday", "3 days ago"...), among the visible ones.
+        // Dots are in commit order and the dot of row N is centered at N + 0.5.
+        private static List<DateGroupStart> FindDateGroupStarts(Models.CommitGraph graph, double top, double bottom, double rowHeight)
+        {
+            var starts = new List<DateGroupStart>();
+            var dots = graph.Dots;
+            if (dots.Count == 0 || rowHeight <= 0)
+                return starts;
+
+            var firstVisibleRow = Math.Max(0, (int)(top / rowHeight));
+            var previousLabel = firstVisibleRow > 0 && firstVisibleRow <= dots.Count
+                ? GetDateGroupLabel(dots[firstVisibleRow - 1].Commit)
+                : null;
+
+            for (var row = firstVisibleRow; row < dots.Count; row++)
+            {
+                var rowTop = row * rowHeight;
+                if (rowTop > bottom)
+                    break;
+
+                var label = GetDateGroupLabel(dots[row].Commit);
+                if (label != previousLabel)
+                    starts.Add(new DateGroupStart(row, rowTop, label));
+
+                previousLabel = label;
+            }
+
+            return starts;
+        }
+
+        private static string GetDateGroupLabel(Models.Commit commit)
+        {
+            var date = DateTime.UnixEpoch.AddSeconds(commit.CommitterTime).ToLocalTime().Date;
+            var today = DateTime.Today;
+            var days = (today - date).Days;
+            var months = (today.Year - date.Year) * 12 + today.Month - date.Month;
+
+            if (days <= 0)
+                return App.Text("Period.Today");
+
+            if (days == 1)
+                return App.Text("Period.Yesterday");
+
+            if (days < 28 || months == 0)
+                return App.Text("Period.DaysAgo", days);
+
+            if (months == 1)
+                return App.Text("Period.LastMonth");
+
+            if (months < 12)
+                return App.Text("Period.MonthsAgo", months);
+
+            var years = today.Year - date.Year;
+            if (years <= 1)
+                return App.Text("Period.LastYear");
+
+            return App.Text("Period.YearsAgo", years);
+        }
+
+        private void DrawDateSeparators(DrawingContext context, List<DateGroupStart> groupStarts, double width)
+        {
+            var pen = new Pen(DateSeparatorBrush, 1);
+            foreach (var start in groupStarts)
+            {
+                // No line above the very first commit.
+                if (start.Row == 0)
+                    continue;
+
+                context.DrawLine(pen, new Point(0, start.Y), new Point(width, start.Y));
+            }
+        }
+
+        // The group label sits on the right, centered on its separator line
+        // (kept below the top edge so that it is never cut off).
+        private void DrawDateLabels(DrawingContext context, List<DateGroupStart> groupStarts, double top, double width)
+        {
+            var typeface = new Typeface("fonts:Inter#Inter");
+            foreach (var start in groupStarts)
+            {
+                var label = new FormattedText(
+                    start.Label,
+                    CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    10,
+                    DateLabelForeground);
+
+                var labelWidth = label.Width + DATE_LABEL_PADDING * 2;
+                var labelHeight = label.Height + 2;
+                var x = width - labelWidth - DATE_LABEL_RIGHT_MARGIN;
+                var y = Math.Max(start.Y - labelHeight * 0.5, top + 1);
+
+                var background = new RoundedRect(new Rect(x, y, labelWidth, labelHeight), 3);
+                context.DrawRectangle(DateSeparatorBrush, null, background);
+                context.DrawText(label, new Point(x + DATE_LABEL_PADDING, y + 1));
+            }
         }
 
         private void DrawCurves(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
@@ -215,7 +367,7 @@ namespace SourceGit.Views
             var contentRect = new Rect(center.X - contentRadius, center.Y - contentRadius, contentRadius * 2, contentRadius * 2);
             context.DrawEllipse(background, null, center, contentRadius, contentRadius);
 
-            var avatar = GetAvatar(dot.Author);
+            var avatar = GetAvatar(dot.Commit.Author);
             if (avatar != null)
             {
                 using (context.PushGeometryClip(new EllipseGeometry(contentRect)))
@@ -225,7 +377,7 @@ namespace SourceGit.Views
             {
                 // No avatar: a disc filled with the lane color, with the author's initials on it.
                 context.DrawEllipse(pen.Brush, null, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
-                DrawInitials(context, dot.Author, center, GetInitialsColor(color));
+                DrawInitials(context, dot.Commit.Author, center, GetInitialsColor(color));
             }
 
             // Colored ring, in the color of the branch lane.
@@ -316,8 +468,14 @@ namespace SourceGit.Views
             Models.AvatarManager.Instance.Unsubscribe(this);
         }
 
+        private record DateGroupStart(int Row, double Y, string Label);
+
         private const double BUBBLE_RADIUS = 10;
         private const double MERGE_RADIUS = 4;
+        private const double BAND_OPACITY = 0.18;
+        private const double BAND_BAR_WIDTH = 3;
+        private const double DATE_LABEL_PADDING = 6;
+        private const double DATE_LABEL_RIGHT_MARGIN = 16;
 
         private readonly Dictionary<string, Bitmap> _avatars = new Dictionary<string, Bitmap>();
         private Models.CommitGraph _graph = null;
