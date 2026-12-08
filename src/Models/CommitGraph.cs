@@ -19,7 +19,7 @@ namespace SourceGit.Models
 
     public class CommitGraph
     {
-        public static void SetDefaultPens(double thickness = 2)
+        public static void SetDefaultPens(double thickness = 2.5)
         {
             SetPens(s_defaultPenColors, thickness);
         }
@@ -72,6 +72,7 @@ namespace SourceGit.Models
             public Point Center;
             public int Color;
             public bool IsHighlighted;
+            public User Author;
         }
 
         public List<Path> Paths { get; } = [];
@@ -80,8 +81,9 @@ namespace SourceGit.Models
 
         public static CommitGraph Generate(List<Commit> commits, bool firstParentOnlyEnabled, CommitGraphHighlighting highlighting, HashSet<string> highlightExtraCommits)
         {
-            const double unitWidth = 12;
-            const double halfWidth = 6;
+            // Lanes are wide enough to hold an avatar bubble (see Views.CommitGraph).
+            const double unitWidth = 26;
+            const double halfWidth = 13;
             const double unitHeight = 1;
             const double halfHeight = 0.5;
 
@@ -205,7 +207,7 @@ namespace SourceGit.Models
                 // Calculate link position of this commit.
                 var position = new Point(major?.LastX ?? offsetX, offsetY);
                 var dotColor = major?.Path.Color ?? 0;
-                var anchor = new Dot() { Center = position, Color = dotColor, IsHighlighted = isHighlighted };
+                var anchor = new Dot() { Center = position, Color = dotColor, IsHighlighted = isHighlighted, Author = commit.Author };
                 if (commit.IsCurrentHead)
                     anchor.Type = DotType.Head;
                 else if (commit.Parents.Count > 1)
@@ -256,7 +258,7 @@ namespace SourceGit.Models
 
                 // Margins & colors (used by Views.Histories).
                 commit.Color = dotColor;
-                commit.LeftMargin = Math.Max(offsetX, maxOffsetOld) + halfWidth + 2;
+                commit.LeftMargin = Math.Max(offsetX, maxOffsetOld) + halfWidth + 6;
             }
 
             // Deal with curves haven't ended yet.
@@ -429,17 +431,18 @@ namespace SourceGit.Models
         private static int s_penCount = 0;
         private static Pen[] s_pens = [];
         private static readonly Pen s_fallbackPen = new Pen(Brushes.Gray, 2);
+        // Vivid but flat palette, tuned for a dark background.
         private static readonly List<Color> s_defaultPenColors = [
-            Colors.Orange,
-            Colors.ForestGreen,
-            Colors.Turquoise,
-            Colors.Olive,
-            Colors.Magenta,
-            Colors.Red,
-            Colors.Khaki,
-            Colors.Lime,
-            Colors.RoyalBlue,
-            Colors.Teal,
+            Color.Parse("#15A0BF"), // teal
+            Color.Parse("#0669F7"), // blue
+            Color.Parse("#8E00C2"), // purple
+            Color.Parse("#C517B6"), // magenta
+            Color.Parse("#D90171"), // pink
+            Color.Parse("#CD0101"), // red
+            Color.Parse("#F25D2E"), // orange
+            Color.Parse("#F2CA33"), // yellow
+            Color.Parse("#7BD938"), // green
+            Color.Parse("#2ECE9D"), // mint
         ];
     }
 }
