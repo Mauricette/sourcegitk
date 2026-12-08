@@ -12,14 +12,14 @@ namespace SourceGit.Commands
         {
             WorkingDirectory = repo;
             Context = repo;
-            Args = $"log --no-show-signature --decorate=full --format=%H%x00%P%x00%D%x00%aN±%aE%x00%at%x00%cN±%cE%x00%ct%x00%s {limits}";
+            Args = $"log --no-show-signature --decorate=full --format={FORMAT} {limits}";
             _markMerged = markMerged;
         }
 
         public QueryCommits(string repo, string filter, Models.CommitSearchMethod method, bool onlyCurrentBranch)
         {
             var builder = new StringBuilder();
-            builder.Append("log -1000 --date-order --no-show-signature --decorate=full --format=%H%x00%P%x00%D%x00%aN±%aE%x00%at%x00%cN±%cE%x00%ct%x00%s ");
+            builder.Append($"log -1000 --date-order --no-show-signature --decorate=full --format={FORMAT} ");
 
             if (!onlyCurrentBranch)
                 builder.Append("--branches --remotes ");
@@ -60,10 +60,21 @@ namespace SourceGit.Commands
                 proc.Start();
 
                 var findHead = false;
+                var record = new StringBuilder();
                 while (await proc.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
                 {
-                    var parts = line.Split('\0');
-                    if (parts.Length != 8)
+                    // The body may contain line breaks: accumulate lines until the end-of-record marker.
+                    if (!line.EndsWith(RECORD_END))
+                    {
+                        record.Append(line).Append('\n');
+                        continue;
+                    }
+
+                    record.Append(line, 0, line.Length - 1);
+                    var parts = record.ToString().Split('\0');
+                    record.Clear();
+
+                    if (parts.Length != 9)
                         continue;
 
                     var commit = new Models.Commit() { SHA = parts[0] };
@@ -74,6 +85,7 @@ namespace SourceGit.Commands
                     commit.Committer = Models.User.FindOrAdd(parts[5]);
                     commit.CommitterTime = ulong.Parse(parts[6]);
                     commit.Subject = parts[7];
+                    commit.ParseDescription(parts[8]);
                     commits.Add(commit);
 
                     if (!findHead && commit.IsMerged)
@@ -105,6 +117,10 @@ namespace SourceGit.Commands
 
             return commits;
         }
+
+        // Fields are separated by NUL; each record ends with RS because the body (%b) can span several lines.
+        private const string FORMAT = "%H%x00%P%x00%D%x00%aN±%aE%x00%at%x00%cN±%cE%x00%ct%x00%s%x00%b%x1e";
+        private const char RECORD_END = '\x1e';
 
         private bool _markMerged = false;
     }
