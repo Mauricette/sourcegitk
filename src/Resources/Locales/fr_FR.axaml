@@ -348,6 +348,7 @@
   <x:String x:Key="Text.DeleteTag.Tag" xml:space="preserve">Tag :</x:String>
   <x:String x:Key="Text.DeleteTag.WithRemote" xml:space="preserve">Supprimer des dépôts distants</x:String>
   <x:String x:Key="Text.Diff.Binary" xml:space="preserve">DIFF BINAIRE</x:String>
+  <x:String x:Key="Text.Diff.Close" xml:space="preserve">Fermer</x:String>
   <x:String x:Key="Text.Diff.First" xml:space="preserve">Première différence</x:String>
   <x:String x:Key="Text.Diff.IgnoreWhitespace" xml:space="preserve">Ignorer les changements d'espaces</x:String>
   <x:String x:Key="Text.Diff.Image.Blend" xml:space="preserve">FUSIONNER</x:String>

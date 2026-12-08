@@ -397,6 +397,18 @@ namespace SourceGit.Views
             CommitListContainer.PointerExited += OnCommitListPointerExited;
         }
 
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            // Escape closes the diff shown in place of the commit list.
+            if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None } && TryCloseOpenedChangeDiff())
+            {
+                e.Handled = true;
+                return;
+            }
+
+            base.OnKeyDown(e);
+        }
+
         public async Task GotoParent()
         {
             if (DataContext is not ViewModels.Histories vm)
@@ -973,6 +985,21 @@ namespace SourceGit.Views
         {
             if (DataContext is ViewModels.Histories histories)
                 CommitListContainer.ScrollIntoView(histories.Commits[0], null);
+        }
+
+        private void OnOpenedChangeDiffCloseRequested(object sender, RoutedEventArgs e)
+        {
+            TryCloseOpenedChangeDiff();
+            e.Handled = true;
+        }
+
+        private bool TryCloseOpenedChangeDiff()
+        {
+            if (DataContext is not ViewModels.Histories { DetailContext: ViewModels.CommitDetail { OpenedChangeDiff: not null } detail })
+                return false;
+
+            detail.CloseOpenedChange();
+            return true;
         }
 
         private void OnCommitListContextRequested(object sender, ContextRequestedEventArgs e)

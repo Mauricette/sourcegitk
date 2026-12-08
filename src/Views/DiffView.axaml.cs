@@ -10,6 +10,25 @@ namespace SourceGit.Views
 {
     public partial class DiffView : UserControl
     {
+        // Shows a close button, for a diff displayed in place of another view.
+        public static readonly StyledProperty<bool> CanCloseProperty =
+            AvaloniaProperty.Register<DiffView, bool>(nameof(CanClose));
+
+        public bool CanClose
+        {
+            get => GetValue(CanCloseProperty);
+            set => SetValue(CanCloseProperty, value);
+        }
+
+        public static readonly RoutedEvent<RoutedEventArgs> CloseRequestedEvent =
+            RoutedEvent.Register<DiffView, RoutedEventArgs>(nameof(CloseRequested), RoutingStrategies.Bubble);
+
+        public event EventHandler<RoutedEventArgs> CloseRequested
+        {
+            add => AddHandler(CloseRequestedEvent, value);
+            remove => RemoveHandler(CloseRequestedEvent, value);
+        }
+
         public DiffView()
         {
             InitializeComponent();
@@ -52,6 +71,12 @@ namespace SourceGit.Views
         {
             base.OnUnloaded(e);
             ToggleHotkeyBindings(false);
+        }
+
+        private void OnClose(object _, RoutedEventArgs e)
+        {
+            RaiseEvent(new RoutedEventArgs(CloseRequestedEvent));
+            e.Handled = true;
         }
 
         private void OnGotoFirstChange(object _, RoutedEventArgs e)

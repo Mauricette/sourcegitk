@@ -320,6 +320,28 @@
       </Border>
 
       <v:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}"/>
+
+      <!-- Diff of a file chosen in the commit details, shown in place of the commit list -->
+      <ContentControl Content="{Binding DetailContext, Mode=OneWay}">
+        <ContentControl.DataTemplates>
+          <DataTemplate DataType="vm:CommitDetail">
+            <ContentControl Content="{Binding OpenedChangeDiff, Mode=OneWay}">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:DiffContext">
+                  <Border Background="{DynamicResource Brush.SubPanel}" Padding="4">
+                    <v:DiffView CanClose="True" CloseRequested="OnOpenedChangeDiffCloseRequested"/>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
+          </DataTemplate>
+
+          <!-- Nothing for the other details: no commit, several commits -->
+          <DataTemplate DataType="x:Object">
+            <Panel/>
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
     </Grid>
 
     <GridSplitter Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
