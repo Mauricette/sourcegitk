@@ -384,7 +384,7 @@ namespace SourceGit.Views
                         subject.Substring(elem.Start, elem.Length),
                         CultureInfo.CurrentCulture,
                         FlowDirection.LeftToRight,
-                        new Typeface(fontFamily, FontStyle.Normal, FontWeight.Bold),
+                        new Typeface(fontFamily, FontStyle.Normal, FontWeight.Medium),
                         fontSize,
                         foreground);
                     _inlines.Add(new Inline(x, keyword, elem));

@@ -942,7 +942,8 @@ namespace SourceGit.Views
                 if (column.Header is not TextBlock title)
                     continue;
 
-                title.Padding = column == firstColumn ? new Thickness(HEADER_BUTTONS_WIDTH, 0, 0, 0) : new Thickness(0);
+                var leftPadding = column == firstColumn ? HEADER_BUTTONS_WIDTH : HEADER_TEXT_PADDING;
+                title.Padding = new Thickness(leftPadding, 0, 0, 0);
 
                 var header = title.FindAncestorOfType<DataGridColumnHeader>();
                 if (header != null)
@@ -2192,7 +2193,9 @@ namespace SourceGit.Views
         private const string GRAPH_COLUMN = "Graph";
         private const string SUBJECT_COLUMN = "Subject";
 
-        private const double HEADER_BUTTONS_WIDTH = 48;
+        // Column titles are left-aligned; the first one starts after the search and options buttons drawn over it.
+        private const double HEADER_BUTTONS_WIDTH = 54;
+        private const double HEADER_TEXT_PADDING = 6;
         private const double COLUMN_RESIZE_GRIP = 4;
     }
 }

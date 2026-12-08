@@ -606,7 +606,7 @@
                                      Foreground="{DynamicResource Brush.FG2}"
                                      TextTrimming="CharacterEllipsis">
                             <Run Text="{Binding Name, Mode=OneWay}"
-                                 FontWeight="{Binding IsCurrent, Mode=OneWay, Converter={x:Static c:BoolConverters.IsBoldToFontWeight}}"
+                                 FontWeight="{Binding IsCurrent, Mode=OneWay, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
                                  Foreground="{DynamicResource Brush.FG1}"/>
                             <Run Text="{Binding DisplayPath, Mode=OneWay}"/>
                           </TextBlock>
