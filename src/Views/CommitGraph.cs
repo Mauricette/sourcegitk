@@ -448,7 +448,7 @@ namespace SourceGit.Views
             {
                 // No avatar: a disc filled with the lane color, with the author's initials on it.
                 context.DrawEllipse(pen.Brush, null, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
-                DrawInitials(context, dot.Commit.Author, center, GetInitialsColor(color));
+                DrawInitials(context, dot.Commit.Author, center, GetTextColorOn(color));
             }
 
             // Colored ring, in the color of the branch lane.
@@ -485,9 +485,10 @@ namespace SourceGit.Views
             return $"{first}{last}";
         }
 
-        private static Color GetInitialsColor(Color fill)
+        // Text drawn on a lane color (bubble initials, label of the current branch): dark on light lane colors
+        // (yellow, green, mint), white on the others.
+        public static Color GetTextColorOn(Color fill)
         {
-            // Dark text on light lane colors (yellow, green, mint), white text on the others.
             var luminance = (0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B) / 255;
             if (luminance > 0.55)
                 return Color.FromRgb(0x1B, 0x1D, 0x23);
