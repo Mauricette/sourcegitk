@@ -6,7 +6,16 @@ using Avalonia.Media;
 
 namespace SourceGit.Models
 {
-    public record CommitGraphLayout(double StartY, double ClipWidth, double RowHeight);
+    // Where the history list shows the graph. The columns can be resized and reordered, so every
+    // horizontal position is measured from the left edge of the list.
+    public record CommitGraphLayout(
+        double StartY,
+        double RowHeight,
+        double GraphX,
+        double GraphWidth,
+        double RowWidth,
+        double DateLabelsRight,
+        bool AreRefsLinkedToGraph);
 
     public enum CommitGraphHighlighting
     {
@@ -103,7 +112,6 @@ namespace SourceGit.Models
 
                 // Find first curves that links to this commit and marks others that links to this commit ended.
                 var offsetX = 4 - halfWidth;
-                var maxOffsetOld = unsolved.Count > 0 ? unsolved[^1].LastX : offsetX + unitWidth;
                 var isHighlighted = defHighlighting;
                 foreach (var l in unsolved)
                 {
@@ -256,9 +264,8 @@ namespace SourceGit.Models
                     }
                 }
 
-                // Margins & colors (used by Views.Histories).
+                // Colors (used by Views.Histories).
                 commit.Color = dotColor;
-                commit.LeftMargin = Math.Max(offsetX, maxOffsetOld) + halfWidth + 6;
             }
 
             // Deal with curves haven't ended yet.
