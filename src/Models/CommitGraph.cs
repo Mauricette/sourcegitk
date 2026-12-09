@@ -26,6 +26,12 @@ namespace SourceGit.Models
         SelectedCommitsOnlyFirstParent,
     }
 
+    // GitKraken-like graph: every branch keeps its own column from its first commit to its last one (no line
+    // ever moves sideways), a freed column is reused, and each column has its own color. Lines are made of
+    // straight segments: a merge goes horizontally to the column of the merged commit, then down to it; a
+    // branch goes down its column to the row of the commit it starts from, then horizontally to it.
+    // Heights are counted in rows (the dot of row N is at N + 0.5): Views.CommitGraph multiplies them by the
+    // row height.
     public class CommitGraph
     {
         public static void SetDefaultPens(double thickness = 2)
@@ -52,20 +58,12 @@ namespace SourceGit.Models
             return pens[(uint)color < (uint)pens.Length ? color : 0];
         }
 
+        // A line made of vertical and horizontal segments between its points.
         public class Path(int color, bool isHighlighted)
         {
             public List<Point> Points { get; } = [];
             public int Color { get; } = color;
             public bool IsHighlighted { get; } = isHighlighted;
-        }
-
-        public class Link
-        {
-            public Point Start;
-            public Point Control;
-            public Point End;
-            public int Color;
-            public bool IsHighlighted;
         }
 
         public enum DotType
@@ -85,78 +83,37 @@ namespace SourceGit.Models
         }
 
         public List<Path> Paths { get; } = [];
-        public List<Link> Links { get; } = [];
         public List<Dot> Dots { get; } = [];
 
         public static CommitGraph Generate(List<Commit> commits, bool firstParentOnlyEnabled, CommitGraphHighlighting highlighting, HashSet<string> highlightExtraCommits)
         {
-            // Lanes are wide enough to hold an avatar bubble (see Views.CommitGraph).
-            const double unitWidth = 22;
-            const double halfWidth = 11;
-            const double unitHeight = 1;
-            const double halfHeight = 0.5;
-
-            var temp = new CommitGraph();
-            var unsolved = new List<PathHelper>();
-            var ended = new List<PathHelper>();
-            var offsetY = -halfHeight;
-            var colorPicker = new ColorPicker();
+            var graph = new CommitGraph();
+            var columns = new List<Lane>(); // The lane in each column, null for a free column.
             var defHighlighting = highlighting == CommitGraphHighlighting.All;
 
-            foreach (var commit in commits)
+            for (var row = 0; row < commits.Count; row++)
             {
-                PathHelper major = null;
+                var commit = commits[row];
+                var y = row + HALF_ROW;
 
-                // Update current y offset
-                offsetY += unitHeight;
-
-                // Find first curves that links to this commit and marks others that links to this commit ended.
-                var offsetX = 4 - halfWidth;
+                // The commit goes on one of the lanes that come down to it, the others end on it.
+                var waitingLanes = FindLanesWaitingFor(columns, commit.SHA);
+                var lane = ChooseLane(waitingLanes);
                 var isHighlighted = defHighlighting;
-                foreach (var l in unsolved)
+                if (lane != null)
+                    isHighlighted = lane.IsHighlighted;
+
+                foreach (var other in waitingLanes)
                 {
-                    if (l.Next.Equals(commit.SHA, StringComparison.Ordinal))
-                    {
-                        if (major == null)
-                        {
-                            offsetX += unitWidth;
-                            major = l;
-                            isHighlighted = major.IsHighlighted;
+                    if (other == lane)
+                        continue;
 
-                            if (commit.Parents.Count > 0)
-                            {
-                                major.Next = commit.Parents[0];
-                                major.Goto(offsetX, offsetY, halfHeight);
-                            }
-                            else
-                            {
-                                major.End(offsetX, offsetY, halfHeight);
-                                ended.Add(l);
-                            }
-                        }
-                        else
-                        {
-                            l.End(major.LastX, offsetY, halfHeight);
-                            ended.Add(l);
+                    other.EndOn(new Point(lane.X, y));
+                    columns[other.Column] = null;
 
-                            if (!isHighlighted && l.IsHighlighted)
-                                isHighlighted = true;
-                        }
-                    }
-                    else
-                    {
-                        offsetX += unitWidth;
-                        l.Pass(offsetX, offsetY, halfHeight);
-                    }
+                    if (other.IsHighlighted)
+                        isHighlighted = true;
                 }
-
-                // Remove ended curves from unsolved
-                foreach (var l in ended)
-                {
-                    colorPicker.Recycle(l.Path.Color);
-                    unsolved.Remove(l);
-                }
-                ended.Clear();
 
                 // Calculate highlighted state
                 if (!isHighlighted)
@@ -193,36 +150,57 @@ namespace SourceGit.Models
                 }
                 commit.IsHighlightedInGraph = isHighlighted;
 
-                // If no path found, create new curve for branch head
-                // Otherwise, create new curve for new merged commit
-                if (major == null)
+                int column;
+                if (lane != null)
                 {
-                    offsetX += unitWidth;
+                    column = lane.Column;
+
+                    if (isHighlighted && !lane.IsHighlighted && commit.Parents.Count > 0)
+                    {
+                        lane.Highlight(y);
+                        graph.Paths.Add(lane.Path);
+                    }
+                }
+                else
+                {
+                    // No lane comes down to this commit: it is the head of a branch.
+                    column = FindFreeColumn(columns);
 
                     if (commit.Parents.Count > 0)
                     {
-                        major = new PathHelper(commit.Parents[0], isHighlighted, colorPicker.Next(), new Point(offsetX, offsetY));
-                        unsolved.Add(major);
-                        temp.Paths.Add(major.Path);
+                        lane = new Lane(column, row, isHighlighted, new Point(ColumnX(column), y));
+                        columns[column] = lane;
+                        graph.Paths.Add(lane.Path);
                     }
                 }
-                else if (isHighlighted && !major.IsHighlighted && commit.Parents.Count > 0)
-                {
-                    major.Highlight();
-                    temp.Paths.Add(major.Path);
-                }
 
-                // Calculate link position of this commit.
-                var position = new Point(major?.LastX ?? offsetX, offsetY);
-                var dotColor = major?.Path.Color ?? 0;
-                var anchor = new Dot() { Center = position, Color = dotColor, IsHighlighted = isHighlighted, Commit = commit };
+                var position = new Point(ColumnX(column), y);
+                var dot = new Dot() { Center = position, Color = ColorOf(column), IsHighlighted = isHighlighted, Commit = commit };
                 if (commit.IsCurrentHead)
-                    anchor.Type = DotType.Head;
+                    dot.Type = DotType.Head;
                 else if (commit.Parents.Count > 1)
-                    anchor.Type = DotType.Merge;
+                    dot.Type = DotType.Merge;
                 else
-                    anchor.Type = DotType.Default;
-                temp.Dots.Add(anchor);
+                    dot.Type = DotType.Default;
+                graph.Dots.Add(dot);
+
+                // Colors (used by Views.Histories).
+                commit.Color = dot.Color;
+
+                // The lane goes on to the first parent, or ends on a commit without parents.
+                if (lane != null)
+                {
+                    if (commit.Parents.Count > 0)
+                    {
+                        lane.Next = commit.Parents[0];
+                        lane.HasCommits = true;
+                    }
+                    else
+                    {
+                        lane.EndOn(position);
+                        columns[column] = null;
+                    }
+                }
 
                 // Deal with other parents (the first parent has been processed)
                 if (!firstParentOnlyEnabled)
@@ -230,215 +208,175 @@ namespace SourceGit.Models
                     if (highlighting == CommitGraphHighlighting.SelectedCommitsOnlyFirstParent)
                         isHighlighted = false;
 
-                    for (int j = 1; j < commit.Parents.Count; j++)
-                    {
-                        var parentHash = commit.Parents[j];
-                        var parent = unsolved.Find(x => x.Next.Equals(parentHash, StringComparison.Ordinal));
-                        if (parent != null)
-                        {
-                            if (isHighlighted && !parent.IsHighlighted)
-                            {
-                                parent.Goto(parent.LastX, offsetY + halfHeight, halfHeight);
-                                parent.Highlight();
-                                temp.Paths.Add(parent.Path);
-                            }
-
-                            temp.Links.Add(new Link
-                            {
-                                Start = position,
-                                End = new Point(parent.LastX, offsetY + halfHeight),
-                                Control = new Point(parent.LastX, position.Y),
-                                Color = parent.Path.Color,
-                                IsHighlighted = isHighlighted,
-                            });
-                        }
-                        else
-                        {
-                            offsetX += unitWidth;
-
-                            // Create new curve for parent commit that not includes before
-                            var l = new PathHelper(parentHash, isHighlighted, colorPicker.Next(), position, new Point(offsetX, position.Y + halfHeight));
-                            unsolved.Add(l);
-                            temp.Paths.Add(l.Path);
-                        }
-                    }
+                    for (var i = 1; i < commit.Parents.Count; i++)
+                        AddMergeLine(graph, columns, row, position, commit.Parents[i], isHighlighted);
                 }
-
-                // Colors (used by Views.Histories).
-                commit.Color = dotColor;
             }
 
-            // Deal with curves haven't ended yet.
-            for (var i = 0; i < unsolved.Count; i++)
+            // Lanes still waiting for a commit that is not in the list go down to the bottom of the last row.
+            var bottom = (double)commits.Count;
+            var lastRowY = bottom - HALF_ROW;
+            foreach (var lane in columns)
             {
-                var path = unsolved[i];
-                var endY = (commits.Count - 0.5) * unitHeight;
-
-                if (path.Path.Points.Count == 1 && Math.Abs(path.Path.Points[0].Y - endY) < 0.0001)
+                if (lane == null)
                     continue;
 
-                path.End((i + 0.5) * unitWidth + 4, endY + halfHeight, halfHeight);
-            }
-            unsolved.Clear();
+                // No line under a branch head on the last row.
+                var points = lane.Path.Points;
+                if (points.Count == 1 && points[0].Y >= lastRowY)
+                    continue;
 
-            return temp;
+                lane.GoDownTo(bottom);
+            }
+
+            return graph;
         }
 
-        private class ColorPicker
+        // The line from a merge commit to one of its merged parents: horizontally to the column of that parent,
+        // then down. It joins the lane that already comes down to that parent, or opens one in a free column.
+        private static void AddMergeLine(CommitGraph graph, List<Lane> columns, int row, Point mergeDot, string parent, bool isHighlighted)
         {
-            public int Next()
+            var target = ChooseLane(FindLanesWaitingFor(columns, parent));
+            if (target == null)
             {
-                if (_colorsQueue.Count == 0)
-                {
-                    for (var i = 0; i < s_penCount; i++)
-                        _colorsQueue.Enqueue(i);
-                }
-
-                return _colorsQueue.Dequeue();
+                var column = FindFreeColumn(columns);
+                var lane = new Lane(column, row, isHighlighted, mergeDot);
+                lane.Path.Points.Add(new Point(lane.X, mergeDot.Y));
+                lane.Next = parent;
+                columns[column] = lane;
+                graph.Paths.Add(lane.Path);
+                return;
             }
 
-            public void Recycle(int idx)
+            // The line joins the lane half a row below the merge commit.
+            var joinY = mergeDot.Y + HALF_ROW;
+            if (isHighlighted && !target.IsHighlighted)
             {
-                if (!_colorsQueue.Contains(idx))
-                    _colorsQueue.Enqueue(idx);
+                target.Highlight(joinY);
+                graph.Paths.Add(target.Path);
             }
 
-            private Queue<int> _colorsQueue = new Queue<int>();
+            var line = new Path(target.Path.Color, isHighlighted);
+            line.Points.Add(mergeDot);
+            line.Points.Add(new Point(target.X, mergeDot.Y));
+            line.Points.Add(new Point(target.X, joinY));
+            graph.Paths.Add(line);
         }
 
-        private class PathHelper
+        private static List<Lane> FindLanesWaitingFor(List<Lane> columns, string sha)
         {
+            var lanes = new List<Lane>();
+            foreach (var lane in columns)
+            {
+                if (lane != null && string.Equals(lane.Next, sha, StringComparison.Ordinal))
+                    lanes.Add(lane);
+            }
+
+            return lanes;
+        }
+
+        // The lane a commit goes on, among the lanes that come down to it. The line of a merge that has not
+        // reached any commit yet wins: the merge then goes straight down to the merged commit. Otherwise the
+        // oldest lane wins, so that long-lived branches stay straight.
+        private static Lane ChooseLane(List<Lane> lanes)
+        {
+            Lane oldest = null;
+            foreach (var lane in lanes)
+            {
+                if (!lane.HasCommits)
+                    return lane;
+
+                if (oldest == null || lane.StartRow < oldest.StartRow)
+                    oldest = lane;
+            }
+
+            return oldest;
+        }
+
+        // The leftmost free column, or a new one on the right when all of them are taken.
+        private static int FindFreeColumn(List<Lane> columns)
+        {
+            var column = columns.IndexOf(null);
+            if (column >= 0)
+                return column;
+
+            columns.Add(null);
+            return columns.Count - 1;
+        }
+
+        private static double ColumnX(int column)
+        {
+            return FIRST_COLUMN_X + column * COLUMN_WIDTH;
+        }
+
+        private static int ColorOf(int column)
+        {
+            if (s_penCount == 0)
+                return 0;
+
+            return column % s_penCount;
+        }
+
+        // A column of the graph, from the commit (or the merge) that opens it to the commit it ends on.
+        private class Lane
+        {
+            public Lane(int column, int startRow, bool isHighlighted, Point start)
+            {
+                Column = column;
+                X = ColumnX(column);
+                StartRow = startRow;
+                Path = new Path(ColorOf(column), isHighlighted);
+                Path.Points.Add(start);
+            }
+
+            public int Column { get; }
+            public double X { get; }
+            public int StartRow { get; }
+
+            // The commit the lane comes down to.
+            public string Next { get; set; } = string.Empty;
+
+            // False for the line of a merge that has not reached the merged commit yet.
+            public bool HasCommits { get; set; } = false;
+
             public Path Path { get; private set; }
-            public string Next { get; set; }
-            public double LastX { get; private set; }
             public bool IsHighlighted { get => Path.IsHighlighted; }
 
-            public PathHelper(string next, bool IsHighlighted, int color, Point start)
+            // From the given height on, the lane is drawn highlighted.
+            public void Highlight(double y)
             {
-                Next = next;
-                LastX = start.X;
-                _lastY = start.Y;
+                var start = new Point(X, y);
+                Path.Points.Add(start);
 
-                Path = new Path(color, IsHighlighted);
+                Path = new Path(Path.Color, true);
                 Path.Points.Add(start);
             }
 
-            public PathHelper(string next, bool IsHighlighted, int color, Point start, Point to)
+            // Down to the row of the given dot, then horizontally to it.
+            public void EndOn(Point dot)
             {
-                Next = next;
-                LastX = to.X;
-                _lastY = to.Y;
+                Path.Points.Add(new Point(X, dot.Y));
 
-                Path = new Path(color, IsHighlighted);
-                Path.Points.Add(start);
-                Path.Points.Add(to);
+                if (dot.X != X)
+                    Path.Points.Add(dot);
             }
 
-            /// <summary>
-            ///     A path that just passed this row.
-            /// </summary>
-            /// <param name="x"></param>
-            /// <param name="y"></param>
-            /// <param name="halfHeight"></param>
-            public void Pass(double x, double y, double halfHeight)
+            public void GoDownTo(double y)
             {
-                if (x > LastX)
-                {
-                    Add(LastX, _lastY);
-                    Add(x, y - halfHeight);
-                }
-                else if (x < LastX)
-                {
-                    Add(LastX, y - halfHeight);
-                    y += halfHeight;
-                    Add(x, y);
-                }
-
-                LastX = x;
-                _lastY = y;
+                Path.Points.Add(new Point(X, y));
             }
-
-            /// <summary>
-            ///     A path that has commit in this row but not ended
-            /// </summary>
-            /// <param name="x"></param>
-            /// <param name="y"></param>
-            /// <param name="halfHeight"></param>
-            public void Goto(double x, double y, double halfHeight)
-            {
-                if (x > LastX)
-                {
-                    Add(LastX, _lastY);
-                    Add(x, y - halfHeight);
-                }
-                else if (x < LastX)
-                {
-                    var minY = y - halfHeight;
-                    if (minY > _lastY)
-                        minY -= halfHeight;
-
-                    Add(LastX, minY);
-                    Add(x, y);
-                }
-
-                LastX = x;
-                _lastY = y;
-            }
-
-            /// <summary>
-            ///     A path that has commit in this row and end.
-            /// </summary>
-            /// <param name="x"></param>
-            /// <param name="y"></param>
-            /// <param name="halfHeight"></param>
-            public void End(double x, double y, double halfHeight)
-            {
-                if (x > LastX)
-                {
-                    Add(LastX, _lastY);
-                    Add(x, y - halfHeight);
-                }
-                else if (x < LastX)
-                {
-                    Add(LastX, y - halfHeight);
-                }
-
-                Add(x, y);
-
-                LastX = x;
-                _lastY = y;
-            }
-
-            /// <summary>
-            ///     End the current path and create a new highlighted from the end.
-            /// </summary>
-            public void Highlight()
-            {
-                var color = Path.Color;
-                Add(LastX, _lastY);
-
-                Path = new Path(color, true);
-                Path.Points.Add(new Point(LastX, _lastY));
-                _endY = 0;
-            }
-
-            private void Add(double x, double y)
-            {
-                if (_endY < y)
-                {
-                    Path.Points.Add(new Point(x, y));
-                    _endY = y;
-                }
-            }
-
-            private double _lastY = 0;
-            private double _endY = 0;
         }
+
+        // Columns are wide enough to hold an avatar bubble (see Views.CommitGraph).
+        private const double COLUMN_WIDTH = 22;
+        // A 4px margin, then the middle of the first column.
+        private const double FIRST_COLUMN_X = 4 + COLUMN_WIDTH / 2;
+        private const double HALF_ROW = 0.5;
 
         private static int s_penCount = 0;
         private static Pen[] s_pens = [];
         private static readonly Pen s_fallbackPen = new Pen(Brushes.Gray, 2);
-        // Vivid but flat palette, tuned for a dark background.
+        // Vivid but flat palette, tuned for a dark background. In GitKraken's order: column N gets color N.
         private static readonly List<Color> s_defaultPenColors = [
             Color.Parse("#15A0BF"), // teal
             Color.Parse("#0669F7"), // blue
