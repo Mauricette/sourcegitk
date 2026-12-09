@@ -1,16 +1,16 @@
 # SourceGit K
 
-A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-source Git GUI client, reworked to look and feel like GitKraken.
+A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-source Git GUI client, with a reworked look inspired by GitKraken.
 
 ![SourceGit K](./screenshots/sourcegitk.png)
 
 ## What's different from SourceGit
 
 * Author avatars inside the commit graph bubbles, with flat, vivid lane colors.
-* A GitKraken-like graph layout: each branch keeps its own column and color, and lines are straight with small rounded corners.
+* A clearer graph layout: each branch keeps its own column and color, and lines are straight with small rounded corners.
 * Separate BRANCH / TAG, GRAPH and COMMIT MESSAGE columns, which can be reordered and resized.
-* GitKraken-like branch and tag labels, lane-colored rows, date separators and a preview of the commit body.
-* Commit details on the right, a softer dark theme and lighter text, in GitKraken's font (Open Sans).
+* Compact branch and tag labels (one per commit, with a "+N" badge), lane-colored rows, date separators and a preview of the commit body.
+* Commit details on the right, a softer dark theme and lighter text, in Open Sans.
 * One click on a changed file opens its diff in place of the history (Esc closes it).
 * Installs and runs next to SourceGit, with its own settings.
 
@@ -102,3 +102,5 @@ GitHub Actions then builds the packages for Linux, macOS and Windows, and publis
 ## License
 
 MIT, like SourceGit: see [LICENSE](LICENSE) and [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md). SourceGit K is based on the work of SourceGit's authors and contributors.
+
+SourceGit K is an independent project, not affiliated with or endorsed by Axosoft, LLC. GitKraken is a trademark of Axosoft, LLC, mentioned here only to describe the look this fork is inspired by.
