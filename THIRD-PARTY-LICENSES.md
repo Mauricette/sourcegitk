@@ -76,6 +76,13 @@ The project uses the following third-party libraries or assets
 - **License**: SIL Open Font License, Version 1.1
 - **License Link**: https://github.com/JetBrains/JetBrainsMono/blob/v2.304/OFL.txt
 
+### OpenSans
+
+- **Source**: https://github.com/googlefonts/opensans
+- **Commit**: 6cbc400d4855abee59d85c4ed871d510399bce7b
+- **License**: SIL Open Font License, Version 1.1
+- **License Link**: https://github.com/googlefonts/opensans/blob/6cbc400d4855abee59d85c4ed871d510399bce7b/OFL.txt
+
 ## Grammar Files
 
 ### haxe-TmLanguage

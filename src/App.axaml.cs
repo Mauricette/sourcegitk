@@ -58,14 +58,18 @@ namespace SourceGit
             builder.WithInterFont();
             builder.With(new FontManagerOptions()
             {
-                DefaultFamilyName = "fonts:Inter#Inter"
+                DefaultFamilyName = "fonts:SourceGit#Open Sans",
+
+                // Open Sans has no arrows, nor the symbols of the macOS keys (⌘, ⇧, ⌥): Inter draws them.
+                FontFallbacks = [new FontFallback() { FontFamily = new FontFamily("fonts:Inter#Inter") }],
             });
             builder.ConfigureFonts(manager =>
             {
-                var monospace = new EmbeddedFontCollection(
+                // Open Sans (the default font) and JetBrains Mono (the monospace one).
+                var embeddedFonts = new EmbeddedFontCollection(
                     new Uri("fonts:SourceGit", UriKind.Absolute),
                     new Uri("avares://SourceGit/Resources/Fonts", UriKind.Absolute));
-                manager.AddFontCollection(monospace);
+                manager.AddFontCollection(embeddedFonts);
             });
 
             Native.OS.SetupApp(builder);

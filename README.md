@@ -9,7 +9,7 @@ A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-sour
 * Author avatars inside the commit graph bubbles, with flat, vivid lane colors.
 * Separate BRANCH / TAG, GRAPH and COMMIT MESSAGE columns, which can be reordered and resized.
 * GitKraken-like branch and tag labels, lane-colored rows, date separators and a preview of the commit body.
-* Commit details on the right, a softer dark theme and lighter text.
+* Commit details on the right, a softer dark theme and lighter text, in GitKraken's font (Open Sans).
 * One click on a changed file opens its diff in place of the history (Esc closes it).
 * Installs and runs next to SourceGit, with its own settings.
 

@@ -71,6 +71,16 @@ namespace SourceGit.Views
             set => SetValue(ShowTagsProperty, value);
         }
 
+        public static readonly StyledProperty<FontFamily> FontFamilyProperty =
+            TextBlock.FontFamilyProperty.AddOwner<CommitGraph>();
+
+        // The font of the dates and of the authors' initials: the app's one, as inherited.
+        public FontFamily FontFamily
+        {
+            get => GetValue(FontFamilyProperty);
+            set => SetValue(FontFamilyProperty, value);
+        }
+
         // The color of the line that links the branch and tag labels of a commit to its dot.
         // CommitRefsPresenter draws the part of this line that crosses the labels' column.
         public static IBrush GetRefLinkBrush(int color, bool isHighlighted)
@@ -126,7 +136,8 @@ namespace SourceGit.Views
                 change.Property == DotBrushProperty ||
                 change.Property == DateSeparatorBrushProperty ||
                 change.Property == DateLabelForegroundProperty ||
-                change.Property == ShowTagsProperty)
+                change.Property == ShowTagsProperty ||
+                change.Property == FontFamilyProperty)
                 InvalidateVisual();
         }
 
@@ -276,7 +287,7 @@ namespace SourceGit.Views
         // (kept below the top edge so that it is never cut off).
         private void DrawDateLabels(DrawingContext context, List<DateGroupStart> groupStarts, double top, double right)
         {
-            var typeface = new Typeface("fonts:Inter#Inter");
+            var typeface = new Typeface(FontFamily);
             foreach (var start in groupStarts)
             {
                 var label = new FormattedText(
@@ -456,14 +467,14 @@ namespace SourceGit.Views
             context.DrawEllipse(null, ringPen, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
         }
 
-        private static void DrawInitials(DrawingContext context, Models.User author, Point center, Color textColor)
+        private void DrawInitials(DrawingContext context, Models.User author, Point center, Color textColor)
         {
             var initials = GetInitials(author?.Name);
             var label = new FormattedText(
                 initials,
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                new Typeface("fonts:Inter#Inter", FontStyle.Normal, FontWeight.Bold),
+                new Typeface(FontFamily, FontStyle.Normal, FontWeight.Bold),
                 9,
                 new SolidColorBrush(textColor));
 
