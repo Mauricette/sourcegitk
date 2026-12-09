@@ -727,6 +727,10 @@ namespace SourceGit.Views
             if (!IsLoaded)
                 return;
 
+            // The labels shown over the list go away when their row moves (scrolling) or shows another commit.
+            if (_expandedRefsAnchor != null && !IsExpandedRefsAnchorInPlace())
+                HideExpandedRefs();
+
             var dataGrid = CommitListContainer;
             var rowsPresenter = dataGrid.FindDescendantOfType<DataGridRowsPresenter>();
             if (rowsPresenter == null)
@@ -834,6 +838,13 @@ namespace SourceGit.Views
             var cursor = FindColumnResizeAt(position) != null ? _resizeCursor : null;
             if (CommitListContainer.Cursor != cursor)
                 CommitListContainer.Cursor = cursor;
+
+            // On a label that does not show everything (a "+N" badge, a shortened name): all the labels of the
+            // commit are shown over the list. Anywhere else in the list, they go away.
+            if (e.Source is CommitRefsPresenter { HasHiddenLabels: true } presenter && presenter.HasLabelAt(e.GetPosition(presenter)))
+                ShowExpandedRefs(presenter);
+            else
+                HideExpandedRefs();
         }
 
         private void OnCommitListPointerReleased(object sender, PointerReleasedEventArgs e)
@@ -856,6 +867,111 @@ namespace SourceGit.Views
         {
             if (_columnResize == null)
                 CommitListContainer.Cursor = null;
+
+            // Unless the pointer went onto the labels shown over the list.
+            if (!IsPointerInside(ExpandedRefs, e))
+                HideExpandedRefs();
+        }
+
+        // Shows all the labels of the anchor's commit, one below the other and at their full width, starting where
+        // the anchor draws its first label: they look like the anchor unfolding over the next rows.
+        private void ShowExpandedRefs(CommitRefsPresenter anchor)
+        {
+            var position = anchor.TranslatePoint(new Point(0, 0), ExpandedRefsLayer);
+            if (position == null)
+                return;
+
+            if (anchor == _expandedRefsAnchor && position.Value == _expandedRefsAnchorPosition)
+                return;
+
+            _expandedRefsAnchor = anchor;
+            _expandedRefsAnchorPosition = position.Value;
+
+            // At least as wide as the column: the labels of the rows below do not show through on the right.
+            var padding = ExpandedRefs.Padding;
+            ExpandedRefs.DataContext = anchor.DataContext;
+            ExpandedRefs.MinWidth = anchor.Bounds.Width + padding.Left + padding.Right;
+            ExpandedRefs.IsVisible = true;
+            ExpandedRefs.Measure(Size.Infinity);
+
+            // Moved up when there is not enough room below.
+            var top = position.Value.Y - padding.Top;
+            var maxTop = ExpandedRefsLayer.Bounds.Height - ExpandedRefs.DesiredSize.Height;
+            top = Math.Max(0, Math.Min(top, maxTop));
+
+            Canvas.SetLeft(ExpandedRefs, position.Value.X - padding.Left);
+            Canvas.SetTop(ExpandedRefs, top);
+        }
+
+        private void HideExpandedRefs()
+        {
+            if (_expandedRefsAnchor == null)
+                return;
+
+            _expandedRefsAnchor = null;
+            ExpandedRefs.IsVisible = false;
+            ExpandedRefs.DataContext = null;
+        }
+
+        private bool IsExpandedRefsAnchorInPlace()
+        {
+            var anchor = _expandedRefsAnchor;
+            if (anchor.DataContext != ExpandedRefs.DataContext)
+                return false;
+
+            return anchor.TranslatePoint(new Point(0, 0), ExpandedRefsLayer) == _expandedRefsAnchorPosition;
+        }
+
+        private static bool IsPointerInside(Control control, PointerEventArgs e)
+        {
+            return control.IsVisible && new Rect(control.Bounds.Size).Contains(e.GetPosition(control));
+        }
+
+        private void OnExpandedRefsPointerExited(object sender, PointerEventArgs e)
+        {
+            HideExpandedRefs();
+        }
+
+        // A click selects the commit, as it does in the list.
+        private void OnExpandedRefsPointerPressed(object sender, PointerPressedEventArgs e)
+        {
+            if (ExpandedRefs.DataContext is not Models.Commit commit)
+                return;
+
+            if (!e.GetCurrentPoint(ExpandedRefs).Properties.IsLeftButtonPressed)
+                return;
+
+            CommitListContainer.SelectedItem = commit;
+            CommitListContainer.Focus();
+            e.Handled = true;
+        }
+
+        // The wheel scrolls the list once the labels are gone.
+        private void OnExpandedRefsPointerWheelChanged(object sender, PointerWheelEventArgs e)
+        {
+            HideExpandedRefs();
+        }
+
+        private async void OnExpandedRefsDoubleTapped(object sender, TappedEventArgs e)
+        {
+            e.Handled = true;
+
+            if (ExpandedRefs.DataContext is not Models.Commit commit)
+                return;
+
+            var decorator = ExpandedRefsPresenter.DecoratorAt(e.GetPosition(ExpandedRefsPresenter));
+            HideExpandedRefs();
+            await CheckoutOnDoubleTapAsync(commit, decorator);
+        }
+
+        // The commit's context menu, as in the list: it has an entry for each of its branches and tags.
+        private void OnExpandedRefsContextRequested(object sender, ContextRequestedEventArgs e)
+        {
+            if (ExpandedRefs.DataContext is Models.Commit commit)
+                CommitListContainer.SelectedItem = commit;
+
+            HideExpandedRefs();
+            OnCommitListContextRequested(sender, e);
         }
 
         private void EndColumnResize()
@@ -1037,26 +1153,34 @@ namespace SourceGit.Views
         {
             e.Handled = true;
 
-            if (DataContext is ViewModels.Histories histories &&
-                CommitListContainer.SelectedItems is { Count: 1 } &&
+            if (CommitListContainer.SelectedItems is { Count: 1 } &&
                 e.Source is Control { DataContext: Models.Commit c })
             {
-                if (histories.Bisect != null)
-                {
-                    histories.CheckoutCommitDetached(c);
-                    return;
-                }
-
+                Models.Decorator decorator = null;
                 if (e.Source is CommitRefsPresenter crp)
-                {
-                    var decorator = crp.DecoratorAt(e.GetPosition(crp));
-                    var succ = await histories.CheckoutBranchByDecoratorAsync(decorator);
-                    if (succ)
-                        return;
-                }
+                    decorator = crp.DecoratorAt(e.GetPosition(crp));
 
-                await histories.CheckoutBranchByCommitAsync(c);
+                await CheckoutOnDoubleTapAsync(c, decorator);
             }
+        }
+
+        // Checks out the branch double-clicked (the decorator, if any), or else one at the commit.
+        private async Task CheckoutOnDoubleTapAsync(Models.Commit commit, Models.Decorator decorator)
+        {
+            if (DataContext is not ViewModels.Histories histories)
+                return;
+
+            if (histories.Bisect != null)
+            {
+                histories.CheckoutCommitDetached(commit);
+                return;
+            }
+
+            var succ = await histories.CheckoutBranchByDecoratorAsync(decorator);
+            if (succ)
+                return;
+
+            await histories.CheckoutBranchByCommitAsync(commit);
         }
 
         private void OnCommitGraphLoaded(object sender, RoutedEventArgs e)
@@ -2205,6 +2329,8 @@ namespace SourceGit.Views
         private bool _areRefsLinkedToGraph = false;
         private ColumnResize _columnResize = null;
         private readonly Cursor _resizeCursor = new(StandardCursorType.SizeWestEast);
+        private CommitRefsPresenter _expandedRefsAnchor = null; // The labels in the list that ExpandedRefs shows in full.
+        private Point _expandedRefsAnchorPosition;
 
         private class ColumnResize
         {
