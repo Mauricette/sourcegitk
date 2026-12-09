@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <FontFamily x:Key="Fonts.Default">fonts:Inter#Inter</FontFamily>
+  <!-- GitKraken's font, lighter than Inter -->
+  <FontFamily x:Key="Fonts.Default">fonts:SourceGit#Open Sans</FontFamily>
   <FontFamily x:Key="Fonts.Monospace">fonts:SourceGit#JetBrains Mono NL</FontFamily>
 </ResourceDictionary>
