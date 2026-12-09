@@ -81,6 +81,13 @@ namespace SourceGit.Views
             set => SetValue(FontFamilyProperty, value);
         }
 
+        public CommitGraph()
+        {
+            // Avatars are decoded 128px wide: shrunk into a bubble, they need a smooth filter (like Views.Avatar),
+            // otherwise they look pixelated.
+            RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+        }
+
         // The color of the line that links the branch and tag labels of a commit to its dot.
         // CommitRefsPresenter draws the part of this line that crosses the labels' column.
         public static IBrush GetRefLinkBrush(int color, bool isHighlighted)
