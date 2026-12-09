@@ -14,6 +14,8 @@ A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-sour
 * One click on a changed file opens its diff in place of the history (Esc closes it).
 * Installs and runs next to SourceGit, with its own settings.
 
+![A commit's file diff in place of the history](./screenshots/sourcegitk-diff.png)
+
 ## Download
 
 Download the file for your system from the [latest release](https://github.com/Mauricette/sourcegitk/releases/latest). [Git](https://git-scm.com/downloads) (>= 2.25.1) must be installed.
