@@ -171,6 +171,7 @@ namespace SourceGit.Native
         public static void SetupBasicDirectories()
         {
             BasicDirectories = _backend.GetOrCreateDirectories();
+            ImportSourceGitSettings();
         }
 
         public static void SetupApp(AppBuilder builder)
@@ -351,6 +352,35 @@ namespace SourceGit.Native
         public static void TerminateProcess(Process proc)
         {
             _backend.TerminateProcess(proc);
+        }
+
+        // SourceGit K keeps its data apart from SourceGit. On its first launch, it starts from the settings
+        // (repositories, workspaces, preferences) of the SourceGit installed on this computer, if there is one.
+        private static void ImportSourceGitSettings()
+        {
+            var configDir = BasicDirectories.ConfigDir;
+            if (File.Exists(Path.Combine(configDir, "preference.json")))
+                return;
+
+            var sourceGitConfigDir = Path.Combine(Path.GetDirectoryName(configDir)!, "SourceGit");
+            if (!File.Exists(Path.Combine(sourceGitConfigDir, "preference.json")))
+                return;
+
+            try
+            {
+                foreach (var file in Directory.GetFiles(sourceGitConfigDir))
+                {
+                    var target = Path.Combine(configDir, Path.GetFileName(file));
+                    if (file.EndsWith(".lock", StringComparison.Ordinal) || File.Exists(target))
+                        continue;
+
+                    File.Copy(file, target);
+                }
+            }
+            catch
+            {
+                // Starting with the default settings is fine.
+            }
         }
 
         private static void UpdateGitVersion()

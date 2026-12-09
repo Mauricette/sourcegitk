@@ -12,9 +12,9 @@ set -e
 case "$1" in
     install|upgrade)
         # Check if SourceGit is running and stop it
-        if pgrep -f '/opt/sourcegit/sourcegit' > /dev/null; then
-            echo "Stopping running SourceGit instance..."
-            pkill -f '/opt/sourcegit/sourcegit' || true
+        if pgrep -f '/opt/sourcegitk/sourcegitk' > /dev/null; then
+            echo "Stopping running SourceGit K instance..."
+            pkill -f '/opt/sourcegitk/sourcegitk' || true
             # Give the process a moment to terminate
             sleep 1
         fi

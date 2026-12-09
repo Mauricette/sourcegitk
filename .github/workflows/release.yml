@@ -13,14 +13,24 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
       - name: Output version string
         id: version
         env:
           TAG: ${{ github.ref_name }}
-        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$TAG" != "v$(cat VERSION)" ]; then
+            echo "The tag $TAG does not match the VERSION file ($(cat VERSION))" >&2
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
   package:
     needs: [build, version]
     name: Package
+    permissions:
+      actions: write # to delete the intermediate build artifacts
+      contents: read
     uses: ./.github/workflows/package.yml
     with:
       version: ${{ needs.version.outputs.version }}

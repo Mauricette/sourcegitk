@@ -1,9 +1,9 @@
 name: Continuous Integration
 on:
   push:
-    branches: [develop]
+    branches: [master]
   pull_request:
-    branches: [develop]
+    branches: [master]
   workflow_dispatch:
   workflow_call:
 jobs:
@@ -24,6 +24,9 @@ jobs:
   package:
     needs: [build, version]
     name: Package
+    permissions:
+      actions: write # to delete the intermediate build artifacts
+      contents: read
     uses: ./.github/workflows/package.yml
     with:
       version: ${{ needs.version.outputs.version }}

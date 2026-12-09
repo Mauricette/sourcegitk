@@ -37,22 +37,22 @@ chmod 755 -R SourceGit
 
 mkdir -p SourceGit.AppDir/opt SourceGit.AppDir/usr/share/{metainfo,applications}
 
-cp -r SourceGit SourceGit.AppDir/opt/sourcegit
-desktop-file-install resources/_common/applications/sourcegit.desktop --dir SourceGit.AppDir/usr/share/applications \
-    --set-icon com.sourcegit_scm.SourceGit --set-key=Exec --set-value=AppRun
-mv SourceGit.AppDir/usr/share/applications/{sourcegit,com.sourcegit_scm.SourceGit}.desktop
-cp resources/_common/icons/sourcegit.png SourceGit.AppDir/com.sourcegit_scm.SourceGit.png
-ln -rsf SourceGit.AppDir/opt/sourcegit/sourcegit SourceGit.AppDir/AppRun
-ln -rsf SourceGit.AppDir/usr/share/applications/com.sourcegit_scm.SourceGit.desktop SourceGit.AppDir
-cp resources/appimage/sourcegit.appdata.xml SourceGit.AppDir/usr/share/metainfo/com.sourcegit_scm.SourceGit.appdata.xml
+cp -r SourceGit SourceGit.AppDir/opt/sourcegitk
+desktop-file-install resources/_common/applications/sourcegitk.desktop --dir SourceGit.AppDir/usr/share/applications \
+    --set-icon io.github.mauricette.sourcegitk --set-key=Exec --set-value=AppRun
+mv SourceGit.AppDir/usr/share/applications/{sourcegitk,io.github.mauricette.sourcegitk}.desktop
+cp resources/_common/icons/sourcegitk.png SourceGit.AppDir/io.github.mauricette.sourcegitk.png
+ln -rsf SourceGit.AppDir/opt/sourcegitk/sourcegitk SourceGit.AppDir/AppRun
+ln -rsf SourceGit.AppDir/usr/share/applications/io.github.mauricette.sourcegitk.desktop SourceGit.AppDir
+cp resources/appimage/sourcegitk.appdata.xml SourceGit.AppDir/usr/share/metainfo/io.github.mauricette.sourcegitk.appdata.xml
 
 ARCH="$appimage_arch" ./appimagetool -v \
-    -u "gh-releases-zsync|sourcegit-org|sourcegit|latest|sourcegit-*.linux.$arch.AppImage.zsync" \
-    SourceGit.AppDir "sourcegit-$VERSION.linux.$arch.AppImage"
+    -u "gh-releases-zsync|Mauricette|sourcegitk|latest|sourcegitk-*.linux.$arch.AppImage.zsync" \
+    SourceGit.AppDir "sourcegitk-$VERSION.linux.$arch.AppImage"
 
-mkdir -p resources/deb/opt/sourcegit resources/deb/usr/bin resources/deb/usr/share/{applications,icons}
-cp -f SourceGit/* resources/deb/opt/sourcegit
-ln -rsf resources/deb/opt/sourcegit/sourcegit resources/deb/usr/bin
+mkdir -p resources/deb/opt/sourcegitk resources/deb/usr/bin resources/deb/usr/share/{applications,icons}
+cp -f SourceGit/* resources/deb/opt/sourcegitk
+ln -rsf resources/deb/opt/sourcegitk/sourcegitk resources/deb/usr/bin
 cp -r resources/_common/applications resources/deb/usr/share
 cp -r resources/_common/icons resources/deb/usr/share
 
@@ -74,7 +74,7 @@ sed -i -e "s/^Version:.*/Version: $VERSION/" \
     resources/deb/DEBIAN/control
 
 # Build deb package with gzip compression
-dpkg-deb -Zgzip --root-owner-group --build resources/deb "sourcegit_$VERSION-1_$arch.deb"
+dpkg-deb -Zgzip --root-owner-group --build resources/deb "sourcegitk_$VERSION-1_$arch.deb"
 
 rpmbuild -bb --target="$target" resources/rpm/SPECS/build.spec --define "_topdir $(pwd)/resources/rpm" --define "_version $VERSION"
-mv "resources/rpm/RPMS/$target/sourcegit-$VERSION-1.$target.rpm" ./
+mv "resources/rpm/RPMS/$target/sourcegitk-$VERSION-1.$target.rpm" ./

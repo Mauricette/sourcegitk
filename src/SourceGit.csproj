@@ -9,13 +9,13 @@
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     <InvariantGlobalization>false</InvariantGlobalization>
 
-    <Product>SourceGit</Product>
-    <Description>OpenSource GIT client</Description>
-    <Company>sourcegit-org</Company>
+    <Product>SourceGit K</Product>
+    <Description>GitKraken-like fork of SourceGit, the open-source Git GUI client</Description>
+    <Company>Mauricette</Company>
     <Copyright>Copyright © $([System.DateTime]::Now.Year) sourcegit-org.</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/sourcegit-org/sourcegit.git</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/sourcegit-org/sourcegit.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Mauricette/sourcegitk</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Mauricette/sourcegitk.git</RepositoryUrl>
     <RepositoryType>Public</RepositoryType>
   </PropertyGroup>
 

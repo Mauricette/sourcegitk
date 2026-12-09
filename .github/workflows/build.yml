@@ -16,7 +16,7 @@ jobs:
             os: macos-15-intel
             runtime: osx-x64
           - name: macOS (Apple Silicon)
-            os: macos-latest
+            os: macos-15-intel # cross-compiled: GitHub's arm64 macOS runners are often unavailable
             runtime: osx-arm64
           - name: Linux
             os: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
         run: dotnet publish src/SourceGit.csproj -c Release -o publish -r ${{ matrix.runtime }}
       - name: Rename executable file
         if: startsWith(matrix.runtime, 'linux-')
-        run: mv publish/SourceGit publish/sourcegit
+        run: mv publish/SourceGit publish/sourcegitk
       - name: Tar artifact
         if: startsWith(matrix.runtime, 'linux-') || startsWith(matrix.runtime, 'osx-')
         run: |

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=SourceGit K
+Comment=GitKraken-like fork of the SourceGit Git GUI client
+Exec=/opt/sourcegitk/sourcegitk %u
+Icon=/usr/share/icons/sourcegitk.png
+Terminal=false
+Type=Application
+Categories=Development
+MimeType=inode/directory;
+StartupWMClass=SourceGitK

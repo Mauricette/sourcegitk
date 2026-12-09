@@ -20,7 +20,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: sourcegit.${{ matrix.runtime }}
-          path: build/SourceGit
+          path: build/SourceGitK
       - name: Package
         shell: pwsh
         env:
@@ -31,14 +31,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: package.${{ matrix.runtime }}
-          path: build/sourcegit_*.zip
+          path: build/sourcegitk_*.zip
       - name: Delete temp artifacts
         uses: geekyeggo/delete-artifact@v6
         with:
           name: sourcegit.${{ matrix.runtime }}
   osx-app:
     name: Package macOS
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       matrix:
         runtime: [osx-x64, osx-arm64]
@@ -62,7 +62,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: package.${{ matrix.runtime }}
-          path: build/sourcegit_*.zip
+          path: build/sourcegitk_*.zip
       - name: Delete temp artifacts
         uses: geekyeggo/delete-artifact@v6
         with:
@@ -102,10 +102,10 @@ jobs:
         with:
           name: package.${{ matrix.runtime }}
           path: |
-            build/sourcegit-*.AppImage
-            build/sourcegit-*.AppImage.zsync
-            build/sourcegit_*.deb
-            build/sourcegit-*.rpm
+            build/sourcegitk-*.AppImage
+            build/sourcegitk-*.AppImage.zsync
+            build/sourcegitk_*.deb
+            build/sourcegitk-*.rpm
       - name: Delete temp artifacts
         uses: geekyeggo/delete-artifact@v6
         with:
