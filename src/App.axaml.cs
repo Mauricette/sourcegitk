@@ -543,11 +543,12 @@ namespace SourceGit
             {
                 try
                 {
-                    // Fetch latest release information.
+                    // Fetch latest release information from the GitHub releases of SourceGit K (GitHub's API requires a User-Agent).
                     using var client = new HttpClient();
                     client.Timeout = TimeSpan.FromSeconds(5);
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("SourceGitK");
 
-                    var data = await client.GetStringAsync("https://sourcegit-org.github.io/data/version.json");
+                    var data = await client.GetStringAsync("https://api.github.com/repos/Mauricette/sourcegitk/releases/latest");
                     var ver = JsonSerializer.Deserialize(data, JsonCodeGen.Default.Version);
                     if (ver == null)
                         return;
