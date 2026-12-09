@@ -42,6 +42,10 @@ namespace SourceGit.ViewModels
                     _sharedData.ActiveTabIndex = value;
                     OnPropertyChanged(nameof(ActiveTabIndex));
 
+                    // The changes and files pages (tabs 1 and 2) have their own viewer.
+                    if (value != 0)
+                        CloseOpenedChange();
+
                     if (DiffContext == null)
                         UpdateDetails();
                 }
@@ -105,6 +109,13 @@ namespace SourceGit.ViewModels
         {
             get => _diffContext;
             private set => SetProperty(ref _diffContext, value);
+        }
+
+        // Diff of a file opened from the information page, shown in place of the commit list.
+        public DiffContext OpenedChangeDiff
+        {
+            get => _openedChangeDiff;
+            private set => SetProperty(ref _openedChangeDiff, value);
         }
 
         public string SearchChangeFilter
@@ -175,6 +186,21 @@ namespace SourceGit.ViewModels
         public void NavigateTo(string commitSHA)
         {
             _repo?.NavigateToCommit(commitSHA);
+        }
+
+        public void OpenChange(Models.Change change)
+        {
+            if (_openedChange == change)
+                return;
+
+            _openedChange = change;
+            OpenedChangeDiff = new DiffContext(_repo.FullPath, new Models.DiffOption(_commit, change), _openedChangeDiff);
+        }
+
+        public void CloseOpenedChange()
+        {
+            _openedChange = null;
+            OpenedChangeDiff = null;
         }
 
         public async Task<List<Models.Decorator>> GetRefsContainsThisCommitAsync()
@@ -455,6 +481,8 @@ namespace SourceGit.ViewModels
         {
             _requestingRevisionFiles = false;
             _revisionFiles = null;
+
+            CloseOpenedChange();
 
             SignInfo = null;
             ViewRevisionFileContent = null;
@@ -738,6 +766,8 @@ namespace SourceGit.ViewModels
         private ChangeSelection _changeSelection = new(null);
         private string _searchChangeFilter = string.Empty;
         private DiffContext _diffContext = null;
+        private Models.Change _openedChange = null;
+        private DiffContext _openedChangeDiff = null;
         private string _viewRevisionFilePath = string.Empty;
         private object _viewRevisionFileContent = null;
         private CancellationTokenSource _cancellationSource = null;

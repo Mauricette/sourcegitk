@@ -339,15 +339,45 @@ namespace SourceGit.Views
             }
         }
 
+        private void OnChangeListSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.AddedItems.Count == 1 && e.AddedItems[0] is Models.Change change)
+                OpenChangeInHistory(change);
+        }
+
+        private void OnChangeTapped(object sender, TappedEventArgs e)
+        {
+            // Clicking the selected file again reopens its diff after it was closed.
+            if (sender is Grid { DataContext: Models.Change change })
+                OpenChangeInHistory(change);
+        }
+
         private void OnChangeDoubleTapped(object sender, TappedEventArgs e)
         {
+            e.Handled = true;
+
+            // In the history, the first click already opened the diff.
+            if (IsInHistory())
+                return;
+
             if (DataContext is ViewModels.CommitDetail detail && sender is Grid { DataContext: Models.Change change })
             {
                 detail.ChangeSelection = new(new List<Models.Change> { change });
                 detail.ActiveTabIndex = 1;
             }
+        }
 
-            e.Handled = true;
+        // In the history, the diff of a file opens in place of the commit list, like GitKraken.
+        // Elsewhere (standalone window) there is no room for it: a double-click opens the changes page instead.
+        private void OpenChangeInHistory(Models.Change change)
+        {
+            if (DataContext is ViewModels.CommitDetail detail && IsInHistory())
+                detail.OpenChange(change);
+        }
+
+        private bool IsInHistory()
+        {
+            return this.FindAncestorOfType<Histories>() != null;
         }
 
         private void OnChangeContextRequested(object sender, ContextRequestedEventArgs e)
