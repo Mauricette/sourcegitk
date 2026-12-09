@@ -16,7 +16,7 @@ jobs:
             os: macos-15-intel
             runtime: osx-x64
           - name: macOS (Apple Silicon)
-            os: macos-latest
+            os: macos-15-intel # cross-compiled: GitHub's arm64 macOS runners are often unavailable
             runtime: osx-arm64
           - name: Linux
             os: ubuntu-latest
