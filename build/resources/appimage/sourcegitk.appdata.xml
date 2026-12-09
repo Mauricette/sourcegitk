@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-    <id>com.sourcegit_scm.SourceGit</id>
+    <id>io.github.mauricette.sourcegitk</id>
     <metadata_license>MIT</metadata_license>
     <project_license>MIT</project_license>
-    <name>SourceGit</name>
-    <summary>Open-source and Free Git GUI Client</summary>
+    <name>SourceGit K</name>
+    <summary>GitKraken-like fork of SourceGit</summary>
     <description>
+        <p>SourceGit K is a fork of SourceGit, the open-source Git GUI client, with a GitKraken-like look.</p>
         <p>Highlights</p>
         <ul>
             <li>Supports Windows/macOS/Linux</li>
@@ -46,13 +47,11 @@
             <li>Using AI to generate commit message using commitollama</li>
         </ul>
     </description>
-    <url type="bugtracker">https://github.com/sourcegit-scm/sourcegit/issues</url>
-    <url type="help">https://github.com/sourcegit-scm/sourcegit/issues</url>
-    <url type="homepage">https://sourcegit-scm.github.io</url>
-    <url type="vcs-browser">https://github.com/sourcegit-scm/sourcegit</url>
-    <launchable type="desktop-id">com.sourcegit_scm.SourceGit.desktop</launchable>
-    <developer id="io.github">
-        <name>sourcegit-scm</name>
+    <url type="homepage">https://github.com/Mauricette/sourcegitk</url>
+    <url type="vcs-browser">https://github.com/Mauricette/sourcegitk</url>
+    <launchable type="desktop-id">io.github.mauricette.sourcegitk.desktop</launchable>
+    <developer id="io.github.mauricette">
+        <name>Mauricette</name>
     </developer>
     <branding>
         <color type="primary" scheme_preference="light">#f15336</color>
@@ -60,12 +59,8 @@
     </branding>
     <screenshots>
         <screenshot type="default">
-            <image>https://sourcegit-scm.github.io/images/theme_dark.png</image>
-            <caption>Dark Theme</caption>
-        </screenshot>
-        <screenshot>
-            <image>https://sourcegit-scm.github.io/images/theme_light.png</image>
-            <caption>Light Theme</caption>
+            <image>https://raw.githubusercontent.com/Mauricette/sourcegitk/master/screenshots/sourcegitk.png</image>
+            <caption>Commit history</caption>
         </screenshot>
     </screenshots>
     <content_rating type="oars-1.1" />

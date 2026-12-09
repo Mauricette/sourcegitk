@@ -4,11 +4,13 @@ set -euo pipefail
 
 cd build
 
-mkdir -p SourceGit.app/Contents/Resources
-mv SourceGit SourceGit.app/Contents/MacOS
-cp resources/app/App.icns SourceGit.app/Contents/Resources/App.icns
-sed "s/SOURCE_GIT_VERSION/$VERSION/g" resources/app/App.plist > SourceGit.app/Contents/Info.plist
-rm -rf SourceGit.app/Contents/MacOS/{SourceGit.dsym,*.pdb}
+APP="SourceGit K.app"
+
+mkdir -p "$APP/Contents/Resources"
+mv SourceGit "$APP/Contents/MacOS"
+cp resources/app/App.icns "$APP/Contents/Resources/App.icns"
+sed "s/SOURCE_GIT_VERSION/$VERSION/g" resources/app/App.plist > "$APP/Contents/Info.plist"
+rm -rf "$APP"/Contents/MacOS/{SourceGit.dsym,*.pdb}
 
 case "$RUNTIME" in
   osx-arm64) ARCH=arm64 ;;
@@ -16,8 +18,8 @@ case "$RUNTIME" in
   *) echo "Unsupported RUNTIME: $RUNTIME" >&2; exit 1 ;;
 esac
 
-clang -arch "$ARCH" ../tools/setsid-macos/setsid.c -o SourceGit.app/Contents/MacOS/setsid -mmacosx-version-min=13.0
-codesign --force --deep --sign - SourceGit.app
-codesign --verify --deep --strict --verbose=2 SourceGit.app
+clang -arch "$ARCH" ../tools/setsid-macos/setsid.c -o "$APP/Contents/MacOS/setsid" -mmacosx-version-min=13.0
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
 
-zip "sourcegit_$VERSION.$RUNTIME.zip" -r SourceGit.app
+zip "sourcegitk_$VERSION.$RUNTIME.zip" -r "$APP"
