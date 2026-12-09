@@ -118,7 +118,7 @@ namespace SourceGit.Views
                 if (layout.AreRefsLinkedToGraph)
                     DrawRefLinks(context, _graph, startY, endY, rowHeight);
 
-                DrawCurves(context, _graph, startY, endY, rowHeight);
+                DrawLines(context, _graph, startY, endY, rowHeight);
                 DrawAnchors(context, _graph, startY, endY, rowHeight);
             }
 
@@ -309,99 +309,66 @@ namespace SourceGit.Views
             }
         }
 
-        private void DrawCurves(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
+        // The lines of the graph: vertical and horizontal segments joined by small rounded corners (GitKraken-like).
+        private static void DrawLines(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
         {
             var grayedPen = new Pen(new SolidColorBrush(Colors.Gray, 0.4), Models.CommitGraph.GetPen(0).Thickness);
 
-            foreach (var link in graph.Links)
-            {
-                var startY = link.Start.Y * rowHeight;
-                var endY = link.End.Y * rowHeight;
-
-                if (endY < top)
-                    continue;
-                if (startY > bottom)
-                    break;
-
-                var geo = new StreamGeometry();
-                using (var ctx = geo.Open())
-                {
-                    ctx.BeginFigure(new Point(link.Start.X, startY), false);
-                    ctx.QuadraticBezierTo(new Point(link.Control.X, link.Control.Y * rowHeight), new Point(link.End.X, endY));
-                }
-
-                var pen = link.IsHighlighted ? Models.CommitGraph.GetPen(link.Color) : grayedPen;
-                context.DrawGeometry(null, pen, geo);
-            }
-
             foreach (var line in graph.Paths)
             {
-                var last = new Point(line.Points[0].X, line.Points[0].Y * rowHeight);
-                var size = line.Points.Count;
-                var endY = line.Points[size - 1].Y * rowHeight;
-
-                if (endY < top)
+                var points = line.Points;
+                if (points.Count < 2)
                     continue;
-                if (last.Y > bottom)
+
+                // Lines are in the order of their first row, and only go down.
+                if (points[^1].Y * rowHeight < top)
+                    continue;
+                if (points[0].Y * rowHeight > bottom)
                     break;
 
-                var geo = new StreamGeometry();
                 var pen = line.IsHighlighted ? Models.CommitGraph.GetPen(line.Color) : grayedPen;
+                context.DrawGeometry(null, pen, CreateRoundedLine(points, rowHeight));
+            }
+        }
 
-                using (var ctx = geo.Open())
+        private static StreamGeometry CreateRoundedLine(List<Point> points, double rowHeight)
+        {
+            // In pixels, without repeated points.
+            var corners = new List<Point>();
+            foreach (var point in points)
+            {
+                var pixel = new Point(point.X, point.Y * rowHeight);
+                if (corners.Count == 0 || corners[^1] != pixel)
+                    corners.Add(pixel);
+            }
+
+            var geometry = new StreamGeometry();
+            using (var ctx = geometry.Open())
+            {
+                ctx.BeginFigure(corners[0], false);
+
+                for (var i = 1; i < corners.Count - 1; i++)
                 {
-                    var started = false;
-                    var ended = false;
-                    for (int i = 1; i < size; i++)
-                    {
-                        var cur = new Point(line.Points[i].X, line.Points[i].Y * rowHeight);
-                        if (cur.Y < top)
-                        {
-                            last = cur;
-                            continue;
-                        }
+                    var previous = corners[i - 1];
+                    var corner = corners[i];
+                    var next = corners[i + 1];
 
-                        if (!started)
-                        {
-                            ctx.BeginFigure(last, false);
-                            started = true;
-                        }
-
-                        if (cur.Y > bottom)
-                        {
-                            cur = new Point(cur.X, bottom);
-                            ended = true;
-                        }
-
-                        if (cur.X > last.X)
-                        {
-                            ctx.QuadraticBezierTo(new Point(cur.X, last.Y), cur);
-                        }
-                        else if (cur.X < last.X)
-                        {
-                            if (i < size - 1)
-                            {
-                                var midY = (last.Y + cur.Y) / 2;
-                                ctx.CubicBezierTo(new Point(last.X, midY + 4), new Point(cur.X, midY - 4), cur);
-                            }
-                            else
-                            {
-                                ctx.QuadraticBezierTo(new Point(last.X, cur.Y), cur);
-                            }
-                        }
-                        else
-                        {
-                            ctx.LineTo(cur);
-                        }
-
-                        if (ended)
-                            break;
-                        last = cur;
-                    }
+                    // A segment may have a corner at both ends: each corner takes at most half of it.
+                    var radius = Math.Min(CORNER_RADIUS, Math.Min(Point.Distance(previous, corner), Point.Distance(corner, next)) * 0.5);
+                    ctx.LineTo(MoveTowards(corner, previous, radius));
+                    ctx.QuadraticBezierTo(corner, MoveTowards(corner, next, radius));
                 }
 
-                context.DrawGeometry(null, pen, geo);
+                ctx.LineTo(corners[^1]);
             }
+
+            return geometry;
+        }
+
+        private static Point MoveTowards(Point from, Point to, double distance)
+        {
+            Vector direction = to - from;
+            return from + direction * (distance / direction.Length);
         }
 
         private void DrawAnchors(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight)
@@ -555,6 +522,7 @@ namespace SourceGit.Views
 
         private const double BUBBLE_RADIUS = 10;
         private const double MERGE_RADIUS = 4;
+        private const double CORNER_RADIUS = 5;
         private const double BAND_OPACITY = 0.18;
         private const double BAND_BAR_WIDTH = 3;
         private const double DATE_LABEL_PADDING = 6;

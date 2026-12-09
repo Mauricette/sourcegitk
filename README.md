@@ -7,6 +7,7 @@ A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-sour
 ## What's different from SourceGit
 
 * Author avatars inside the commit graph bubbles, with flat, vivid lane colors.
+* A GitKraken-like graph layout: each branch keeps its own column and color, and lines are straight with small rounded corners.
 * Separate BRANCH / TAG, GRAPH and COMMIT MESSAGE columns, which can be reordered and resized.
 * GitKraken-like branch and tag labels, lane-colored rows, date separators and a preview of the commit body.
 * Commit details on the right, a softer dark theme and lighter text, in GitKraken's font (Open Sans).
