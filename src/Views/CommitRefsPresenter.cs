@@ -156,14 +156,31 @@ namespace SourceGit.Views
             set => SetValue(ShowTagsProperty, value);
         }
 
-        public static readonly StyledProperty<bool> FitToWidthProperty =
-            AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(FitToWidth));
+        public static readonly StyledProperty<bool> ShowOnlyFirstLabelProperty =
+            AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(ShowOnlyFirstLabel));
 
-        // Shortens the label that reaches the right edge (with an ellipsis) and hides the next ones.
-        public bool FitToWidth
+        // GitKraken-like: the first label only, followed by a "+N" badge counting the others. The label is shortened
+        // (with an ellipsis) when both do not fit in the width.
+        public bool ShowOnlyFirstLabel
         {
-            get => GetValue(FitToWidthProperty);
-            set => SetValue(FitToWidthProperty, value);
+            get => GetValue(ShowOnlyFirstLabelProperty);
+            set => SetValue(ShowOnlyFirstLabelProperty, value);
+        }
+
+        public static readonly StyledProperty<bool> IsStackedProperty =
+            AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(IsStacked));
+
+        // One label below the other, each at its full width.
+        public bool IsStacked
+        {
+            get => GetValue(IsStackedProperty);
+            set => SetValue(IsStackedProperty, value);
+        }
+
+        // True when ShowOnlyFirstLabel left labels out, or had to shorten the first one.
+        public bool HasHiddenLabels
+        {
+            get => _hasHiddenLabels;
         }
 
         public static readonly StyledProperty<bool> ShowLinkToGraphProperty =
@@ -186,6 +203,18 @@ namespace SourceGit.Views
             }
 
             return null;
+        }
+
+        // Is the point on a label or on the "+N" badge (rather than in the empty space after them)?
+        public bool HasLabelAt(Point point)
+        {
+            foreach (var rect in GetLabelRects())
+            {
+                if (rect.Contains(point))
+                    return true;
+            }
+
+            return false;
         }
 
         public override void Render(DrawingContext context)
@@ -229,7 +258,8 @@ namespace SourceGit.Views
                 change.Property == HasSingleRemoteProperty ||
                 change.Property == BackgroundProperty ||
                 change.Property == ShowTagsProperty ||
-                change.Property == FitToWidthProperty)
+                change.Property == ShowOnlyFirstLabelProperty ||
+                change.Property == IsStackedProperty)
                 InvalidateMeasure();
             else if (change.Property == ShowLinkToGraphProperty)
                 InvalidateVisual();
@@ -244,24 +274,35 @@ namespace SourceGit.Views
         protected override Size MeasureOverride(Size availableSize)
         {
             _items.Clear();
+            _hasHiddenLabels = false;
 
-            if (DataContext is not Models.Commit commit)
+            if (DataContext is Models.Commit commit)
+                CreateLabels(commit);
+
+            InvalidateVisual();
+
+            if (_items.Count == 0)
                 return new Size(0, 0);
 
+            if (IsStacked)
+                return MeasureStacked();
+
+            if (ShowOnlyFirstLabel && !double.IsInfinity(availableSize.Width))
+                return MeasureFirstLabelOnly(availableSize.Width);
+
+            return MeasureInRows(availableSize.Width);
+        }
+
+        // A label for each branch and tag of the commit, in its order: the current branch first, then the other local
+        // branches, the detached HEAD, the remote branches and the tags.
+        private void CreateLabels(Models.Commit commit)
+        {
             var refs = commit.Decorators.ToArray();
             var count = refs.Length;
-            if (count == 0)
-            {
-                InvalidateVisual();
-                return new Size(0, 0);
-            }
-
             var useCompactBranchNames = UseCompactBranchNames;
             var hasSingleRemote = HasSingleRemote;
             var useGraphColor = UseGraphColor;
-            var allowWrap = AllowWrap;
             var showTags = ShowTags;
-            var fitToWidth = FitToWidth && !allowWrap && !double.IsInfinity(availableSize.Width);
             var typeface = new Typeface(FontFamily);
             var remoteTypeface = new Typeface(FontFamily, FontStyle.Italic);
             var fontSize = FontSize;
@@ -273,8 +314,6 @@ namespace SourceGit.Views
             var fill = useGraphColor ? Models.CommitGraph.GetPen(commit.Color).Brush : Brushes.Gray;
             var headForeground = useGraphColor ? GetForegroundOn(fill) : foreground;
 
-            var x = 0.0;
-            var requiredHeight = LABEL_HEIGHT;
             var skippedIdx = new HashSet<int>();
 
             for (var i = 0; i < count; i++)
@@ -357,47 +396,114 @@ namespace SourceGit.Views
                     itemForeground);
 
                 item.Width = item.Label.Width + GetDecorationsWidth(item);
-
-                if (fitToWidth && x + item.Width > availableSize.Width)
-                {
-                    // Not enough room left: this label is shortened to fit, and the next ones are hidden.
-                    var isFirstLabel = _items.Count == 0;
-                    if (FitLabel(item, availableSize.Width - x, isFirstLabel))
-                    {
-                        _items.Add(item);
-                        x += item.Width + LABEL_SPACING;
-                    }
-
-                    break;
-                }
-
-                if (allowWrap && x > 0 && x + item.Width > availableSize.Width)
-                {
-                    x = 0;
-                    requiredHeight += LABEL_HEIGHT + LABEL_SPACING;
-                }
-
                 _items.Add(item);
-                x += item.Width + LABEL_SPACING;
+            }
+        }
+
+        // The first label, then a "+N" badge counting the others. Without room for both, the label is shortened, and
+        // left out too if it still does not fit.
+        private Size MeasureFirstLabelOnly(double maxWidth)
+        {
+            var label = _items[0];
+            var hiddenCount = _items.Count - 1;
+            _items.Clear();
+            _hasHiddenLabels = hiddenCount > 0;
+
+            RenderItem badge = null;
+            var labelMaxWidth = maxWidth;
+            if (hiddenCount > 0)
+            {
+                badge = CreateBadge(label, hiddenCount);
+                labelMaxWidth -= badge.Width + LABEL_SPACING;
             }
 
-            InvalidateVisual();
+            if (label.Width <= labelMaxWidth)
+            {
+                _items.Add(label);
+            }
+            else
+            {
+                _hasHiddenLabels = true;
+                if (FitLabel(label, labelMaxWidth, true))
+                    _items.Add(label);
+            }
+
+            if (badge != null)
+                _items.Add(badge);
 
             if (_items.Count == 0)
                 return new Size(0, 0);
 
-            var requiredWidth = x - LABEL_SPACING;
-            if (requiredHeight > LABEL_HEIGHT)
-                requiredWidth = availableSize.Width;
+            var width = 0.0;
+            foreach (var item in _items)
+                width += item.Width + LABEL_SPACING;
 
-            return new Size(requiredWidth, requiredHeight);
+            return new Size(width - LABEL_SPACING, LABEL_HEIGHT);
         }
 
-        // Where the labels go: on a single row, or on several when wrapping is allowed (as MeasureOverride expects).
+        // "+2" after a label: two more branches or tags. Filled with the same color as the labels.
+        private RenderItem CreateBadge(RenderItem label, int hiddenCount)
+        {
+            var badge = new RenderItem()
+            {
+                Fill = label.Fill,
+                FillOpacity = LABEL_FILL_OPACITY,
+                IconBrush = Foreground,
+            };
+
+            badge.Label = new FormattedText(
+                $"+{hiddenCount}",
+                CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                new Typeface(FontFamily),
+                FontSize,
+                Foreground);
+
+            badge.Width = badge.Label.Width + GetDecorationsWidth(badge);
+            return badge;
+        }
+
+        private Size MeasureStacked()
+        {
+            var width = 0.0;
+            foreach (var item in _items)
+                width = Math.Max(width, item.Width);
+
+            var height = _items.Count * (LABEL_HEIGHT + STACKED_LABEL_SPACING) - STACKED_LABEL_SPACING;
+            return new Size(width, height);
+        }
+
+        // On a single row, or on several when wrapping is allowed.
+        private Size MeasureInRows(double maxWidth)
+        {
+            var allowWrap = AllowWrap;
+            var x = 0.0;
+            var height = LABEL_HEIGHT;
+
+            foreach (var item in _items)
+            {
+                if (allowWrap && x > 0 && x + item.Width > maxWidth)
+                {
+                    x = 0;
+                    height += LABEL_HEIGHT + LABEL_SPACING;
+                }
+
+                x += item.Width + LABEL_SPACING;
+            }
+
+            if (height > LABEL_HEIGHT)
+                return new Size(maxWidth, height);
+
+            return new Size(x - LABEL_SPACING, height);
+        }
+
+        // Where the labels go, as MeasureOverride lays them out: on a single row, on several when wrapping is allowed,
+        // or one below the other.
         private List<Rect> GetLabelRects()
         {
             var rects = new List<Rect>();
-            var allowWrap = AllowWrap;
+            var isStacked = IsStacked;
+            var allowWrap = AllowWrap && !isStacked && !ShowOnlyFirstLabel;
             var x = 0.0;
             var y = 0.0;
 
@@ -410,7 +516,11 @@ namespace SourceGit.Views
                 }
 
                 rects.Add(new Rect(x, y, item.Width, LABEL_HEIGHT));
-                x += item.Width + LABEL_SPACING;
+
+                if (isStacked)
+                    y += LABEL_HEIGHT + STACKED_LABEL_SPACING;
+                else
+                    x += item.Width + LABEL_SPACING;
             }
 
             return rects;
@@ -532,6 +642,7 @@ namespace SourceGit.Views
         private const double LABEL_CORNER_RADIUS = 3;
         private const double LABEL_PADDING = 6;
         private const double LABEL_SPACING = 4;
+        private const double STACKED_LABEL_SPACING = 3;
         private const double LABEL_FILL_OPACITY = 0.35;
         private const double ICON_SIZE = 10; // CommitRefsIconCache scales the icons to fit in this square.
         private const double ICON_SPACING = 5;
@@ -539,5 +650,6 @@ namespace SourceGit.Views
         private const double MIN_SHORTENED_LABEL_WIDTH = 16;
 
         private List<RenderItem> _items = new List<RenderItem>();
+        private bool _hasHiddenLabels = false;
     }
 }
