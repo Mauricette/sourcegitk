@@ -61,7 +61,7 @@ namespace SourceGit.Native
             var dirs = new OS.Directories();
             var appDataDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SourceGit");
+                "SourceGitK");
 
             if (!Directory.Exists(appDataDir))
                 Directory.CreateDirectory(appDataDir);
