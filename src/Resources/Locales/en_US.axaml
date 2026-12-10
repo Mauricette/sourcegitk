@@ -577,6 +577,7 @@
   <x:String x:Key="Text.Hotkeys.Repo.Refresh" xml:space="preserve">Force to reload this repository</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ToggleCommitDetailPanel" xml:space="preserve">Expand/Collapse commit details panel</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ToggleSearchCommits" xml:space="preserve">Toggle commit search panel</x:String>
+  <x:String x:Key="Text.Hotkeys.Repo.ToggleTodo" xml:space="preserve">Open/Close the to-do list</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ViewChanges" xml:space="preserve">Switch to 'Local Changes'</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ViewDashboard" xml:space="preserve">Switch to 'Dashboard'</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ViewStashes" xml:space="preserve">Switch to 'Stashes'</x:String>
@@ -1028,6 +1029,16 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.TagCM.Merge" xml:space="preserve">Merge ${0}$ into ${1}$...</x:String>
   <x:String x:Key="Text.TagCM.Push" xml:space="preserve">Push ${0}$...</x:String>
   <x:String x:Key="Text.Terminate" xml:space="preserve">TERMINATE</x:String>
+  <x:String x:Key="Text.Todo" xml:space="preserve">To-Do List</x:String>
+  <x:String x:Key="Text.Todo.Add" xml:space="preserve">Add a task and press Enter</x:String>
+  <x:String x:Key="Text.Todo.Delete" xml:space="preserve">Delete</x:String>
+  <x:String x:Key="Text.Todo.DeleteDone" xml:space="preserve">Delete completed tasks</x:String>
+  <x:String x:Key="Text.Todo.Edit" xml:space="preserve">Edit</x:String>
+  <x:String x:Key="Text.Todo.Empty" xml:space="preserve">Nothing to do for now</x:String>
+  <x:String x:Key="Text.Todo.Local" xml:space="preserve">MY TASKS</x:String>
+  <x:String x:Key="Text.Todo.Share" xml:space="preserve">Share with your team: moves the task to TODO.md, a file to commit</x:String>
+  <x:String x:Key="Text.Todo.Shared" xml:space="preserve">SHARED IN TODO.md</x:String>
+  <x:String x:Key="Text.Todo.Unshare" xml:space="preserve">Stop sharing: keeps the task on this computer only</x:String>
   <x:String x:Key="Text.TrustRepository" xml:space="preserve">Untrusted Repository</x:String>
   <x:String x:Key="Text.TrustRepository.CommandTip" xml:space="preserve">Do you want to run `git config --global --add safe.directory {0}` command to trust this path?</x:String>
   <x:String x:Key="Text.TrustRepository.Description" xml:space="preserve">Git refused to access this repository:  </x:String>

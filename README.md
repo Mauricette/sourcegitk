@@ -12,6 +12,7 @@ A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-sour
 * Compact branch and tag labels (one per commit, with a "+N" badge), lane-colored rows, date separators and a preview of the commit body.
 * Commit details on the right, a softer dark theme and lighter text, in Open Sans.
 * One click on a changed file opens its diff in place of the history (Esc closes it).
+* A to-do list in each repository (Ctrl+4). Your tasks stay on your computer, in the repository's `.git` folder, and you can share any of them with your team through a `TODO.md` file to commit.
 * Installs and runs next to SourceGit, with its own settings.
 
 ![A commit's file diff in place of the history](./screenshots/sourcegitk-diff.png)
