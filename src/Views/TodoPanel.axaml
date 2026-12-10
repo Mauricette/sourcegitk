@@ -88,8 +88,9 @@
 
   <!-- Covers the whole page of the repository: a click beside the panel closes it. -->
   <Border Background="Transparent" PointerPressed="OnBackgroundPressed">
-    <Border Margin="53,0,0,60"
-            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+    <!-- Beside its button in the left bar, which is below the three pages (50px each). -->
+    <Border Margin="53,154,0,12"
+            HorizontalAlignment="Left" VerticalAlignment="Top"
             Effect="drop-shadow(0 0 12 #60000000)">
       <Border Width="380" MaxHeight="520"
               Padding="12"

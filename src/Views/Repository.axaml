@@ -17,7 +17,7 @@
     </Grid.ColumnDefinitions>
 
     <!-- Page Switcher -->
-    <Grid Grid.Column="0" Width="49" RowDefinitions="Auto,*,Auto,Auto,12">
+    <Grid Grid.Column="0" Width="49" RowDefinitions="Auto,Auto,*,Auto,12">
       <ListBox Background="Transparent" SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}" SelectionMode="AlwaysSelected">
         <ListBox.Styles>
           <Style Selector="Path.icon">
@@ -114,14 +114,25 @@
         </ListBoxItem>
       </ListBox>
       
-      <Button Grid.Row="2"
+      <!-- Looks like the pages above, but opens a panel over the current one -->
+      <Button Grid.Row="1"
               Classes="icon_button"
-              Width="40" Height="40"
-              Margin="4,0" Padding="0"
+              Height="42"
+              Margin="4" Padding="0"
+              CornerRadius="4"
+              HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
               Click="OnToggleTodoPanel"
               IsVisible="{Binding !IsBare}"
               ToolTip.Placement="Right">
+        <Button.Styles>
+          <Style Selector="Button.icon_button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Opacity" Value="1"/>
+          </Style>
+          <Style Selector="Button.icon_button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#18888888"/>
+          </Style>
+        </Button.Styles>
         <ToolTip.Tip>
           <TextBlock>
             <Run Text="{DynamicResource Text.Todo}" Foreground="{DynamicResource Brush.FG1}"/>
@@ -133,7 +144,7 @@
           <Border CornerRadius="4" Background="{DynamicResource Brush.AccentHovered}" IsVisible="{Binding TodoPanel.IsOpen, Mode=OneWay}"/>
           <Path Width="18" Height="18" Data="{StaticResource Icons.Todo}"/>
           <Border Height="14"
-                  Margin="0,2,2,0" Padding="5,0"
+                  Margin="0,4,4,0" Padding="5,0"
                   CornerRadius="7"
                   HorizontalAlignment="Right" VerticalAlignment="Top"
                   Background="{DynamicResource Brush.Badge}"
