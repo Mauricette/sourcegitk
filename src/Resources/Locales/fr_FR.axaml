@@ -520,6 +520,7 @@
   <x:String x:Key="Text.Hotkeys.Repo.Pull" xml:space="preserve">Pull, démarre directement</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.Push" xml:space="preserve">Push, démarre directement</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.Refresh" xml:space="preserve">Forcer le rechargement du dépôt</x:String>
+  <x:String x:Key="Text.Hotkeys.Repo.ToggleTodo" xml:space="preserve">Ouvrir/Fermer la liste de tâches</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ViewChanges" xml:space="preserve">Basculer vers 'Changements'</x:String>
   <x:String x:Key="Text.Hotkeys.Repo.ViewStashes" xml:space="preserve">Basculer vers 'Stashes'</x:String>
   <x:String x:Key="Text.Hunk.Discard" xml:space="preserve">Rejeter</x:String>
@@ -910,6 +911,16 @@
   <x:String x:Key="Text.TagCM.Delete" xml:space="preserve">Supprimer ${0}$...</x:String>
   <x:String x:Key="Text.TagCM.DeleteMultiple" xml:space="preserve">Supprimer les {0} tags sélectionnés...</x:String>
   <x:String x:Key="Text.TagCM.Push" xml:space="preserve">Pousser ${0}$...</x:String>
+  <x:String x:Key="Text.Todo" xml:space="preserve">Liste de tâches</x:String>
+  <x:String x:Key="Text.Todo.Add" xml:space="preserve">Ajouter une tâche, puis Entrée</x:String>
+  <x:String x:Key="Text.Todo.Delete" xml:space="preserve">Supprimer</x:String>
+  <x:String x:Key="Text.Todo.DeleteDone" xml:space="preserve">Supprimer les tâches terminées</x:String>
+  <x:String x:Key="Text.Todo.Edit" xml:space="preserve">Modifier</x:String>
+  <x:String x:Key="Text.Todo.Empty" xml:space="preserve">Rien à faire pour l'instant</x:String>
+  <x:String x:Key="Text.Todo.Local" xml:space="preserve">MES TÂCHES</x:String>
+  <x:String x:Key="Text.Todo.Share" xml:space="preserve">Partager avec l'équipe : déplace la tâche dans TODO.md, un fichier à commiter</x:String>
+  <x:String x:Key="Text.Todo.Shared" xml:space="preserve">PARTAGÉES DANS TODO.md</x:String>
+  <x:String x:Key="Text.Todo.Unshare" xml:space="preserve">Ne plus partager : garde la tâche sur cet ordinateur seulement</x:String>
   <x:String x:Key="Text.UpdateSubmodules" xml:space="preserve">Actualiser les sous-modules</x:String>
   <x:String x:Key="Text.UpdateSubmodules.All" xml:space="preserve">Tous les sous-modules</x:String>
   <x:String x:Key="Text.UpdateSubmodules.Init" xml:space="preserve">Initialiser au besoin</x:String>

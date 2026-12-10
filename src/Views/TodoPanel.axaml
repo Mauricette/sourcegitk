@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:m="using:SourceGit.Models"
+             xmlns:vm="using:SourceGit.ViewModels"
+             xmlns:c="using:SourceGit.Converters"
+             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="450"
+             x:Class="SourceGit.Views.TodoPanel"
+             x:DataType="vm:TodoPanel">
+  <UserControl.Styles>
+    <Style Selector="Grid.task">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="MinHeight" Value="26"/>
+    </Style>
+    <Style Selector="Grid.task TextBlock.done">
+      <Setter Property="TextDecorations" Value="Strikethrough"/>
+      <Setter Property="Foreground" Value="{DynamicResource Brush.FG2}"/>
+    </Style>
+
+    <!-- Only displayed on the hovered task, or when reached with Tab. They keep their place, so that the text never moves. -->
+    <Style Selector="StackPanel.actions > Button">
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Grid.task:pointerover StackPanel.actions > Button, StackPanel.actions > Button:focus-visible">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- Beside the title, away from the delete buttons of the tasks: it may move under the pointer when a task is deleted. -->
+    <Style Selector="Button.delete_done">
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="m:TodoItem">
+      <Grid Classes="task" ColumnDefinitions="Auto,*,Auto">
+        <CheckBox Grid.Column="0"
+                  Margin="0,5,0,0" Padding="0"
+                  MinWidth="0" MinHeight="0"
+                  VerticalAlignment="Top"
+                  IsChecked="{Binding IsDone, Mode=TwoWay}"
+                  Click="OnToggleDone"/>
+
+        <TextBlock Grid.Column="1"
+                   Classes.done="{Binding IsDone, Mode=OneWay}"
+                   Padding="0,4"
+                   HorizontalAlignment="Stretch"
+                   Background="Transparent"
+                   Text="{Binding Text, Mode=OneWay}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding !IsEditing, Mode=OneWay}"
+                   DoubleTapped="OnEdit"/>
+
+        <TextBox Grid.Column="1"
+                 Margin="0,0,4,0"
+                 CornerRadius="3"
+                 Text="{Binding EditedText, Mode=TwoWay}"
+                 TextWrapping="Wrap"
+                 IsVisible="{Binding IsEditing, Mode=OneWay}"
+                 PropertyChanged="OnEditorPropertyChanged"
+                 KeyDown="OnEditorKeyDown"
+                 LostFocus="OnEditorLostFocus"/>
+
+        <StackPanel Grid.Column="2" Classes="actions" Orientation="Horizontal" VerticalAlignment="Top" Margin="4,2,0,0">
+          <Button Classes="icon_button" Click="OnEdit" ToolTip.Tip="{DynamicResource Text.Todo.Edit}">
+            <Path Width="11" Height="11" Data="{StaticResource Icons.Edit}"/>
+          </Button>
+          <Button Classes="icon_button" Click="OnToggleShared" IsVisible="{Binding !List.IsShared}" ToolTip.Tip="{DynamicResource Text.Todo.Share}">
+            <Path Width="13" Height="13" Data="{StaticResource Icons.Remote}"/>
+          </Button>
+          <Button Classes="icon_button" Click="OnToggleShared" IsVisible="{Binding List.IsShared}" ToolTip.Tip="{DynamicResource Text.Todo.Unshare}">
+            <Path Width="11" Height="11" Data="{StaticResource Icons.Local}"/>
+          </Button>
+          <Button Classes="icon_button" Click="OnRemove" ToolTip.Tip="{DynamicResource Text.Todo.Delete}">
+            <Path Width="12" Height="12" Data="{StaticResource Icons.Clear}"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <!-- Covers the whole page of the repository: a click beside the panel closes it. -->
+  <Border Background="Transparent" PointerPressed="OnBackgroundPressed">
+    <Border Margin="53,0,0,60"
+            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+            Effect="drop-shadow(0 0 12 #60000000)">
+      <Border Width="380" MaxHeight="520"
+              Padding="12"
+              Background="{DynamicResource Brush.Popup}"
+              BorderBrush="{DynamicResource Brush.PopupBorder}"
+              BorderThickness="1"
+              CornerRadius="6"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <Grid RowDefinitions="Auto,*">
+          <TextBox Grid.Row="0"
+                   x:Name="NewTaskBox"
+                   Height="28"
+                   CornerRadius="4"
+                   Text="{Binding NewTask, Mode=TwoWay}"
+                   Watermark="{DynamicResource Text.Todo.Add}"
+                   KeyDown="OnNewTaskKeyDown"/>
+
+          <!-- The scroll bar takes place in the right padding of the panel, beside the buttons of the tasks. -->
+          <ScrollViewer Grid.Row="1"
+                        x:Name="TasksScrollViewer"
+                        Margin="0,8,-12,0"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Orientation="Vertical" Margin="0,0,12,0">
+              <!-- Tasks of this computer -->
+              <StackPanel Orientation="Horizontal" Height="24">
+                <TextBlock Classes="table_header" Text="{DynamicResource Text.Todo.Local}"/>
+                <Button Classes="icon_button delete_done"
+                        DataContext="{Binding Local}"
+                        Click="OnRemoveDone"
+                        IsVisible="{Binding HasDoneTasks, Mode=OneWay}"
+                        ToolTip.Tip="{DynamicResource Text.Todo.DeleteDone}">
+                  <Path Width="13" Height="13" Data="{StaticResource Icons.RemoveAll}"/>
+                </Button>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Local.Tasks}"/>
+              <TextBlock Margin="0,4"
+                         Foreground="{DynamicResource Brush.FG2}"
+                         Text="{DynamicResource Text.Todo.Empty}"
+                         IsVisible="{Binding Local.Tasks.Count, Converter={x:Static c:IntConverters.IsZero}}"/>
+
+              <!-- Tasks shared in TODO.md -->
+              <StackPanel Orientation="Horizontal" Height="24" Margin="0,8,0,0" IsVisible="{Binding Shared.Tasks.Count, Converter={x:Static c:IntConverters.IsGreaterThanZero}}">
+                <TextBlock Classes="table_header" Text="{DynamicResource Text.Todo.Shared}"/>
+                <Button Classes="icon_button delete_done"
+                        DataContext="{Binding Shared}"
+                        Click="OnRemoveDone"
+                        IsVisible="{Binding HasDoneTasks, Mode=OneWay}"
+                        ToolTip.Tip="{DynamicResource Text.Todo.DeleteDone}">
+                  <Path Width="13" Height="13" Data="{StaticResource Icons.RemoveAll}"/>
+                </Button>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Shared.Tasks}"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Border>
+  </Border>
+</UserControl>

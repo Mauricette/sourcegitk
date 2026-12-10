@@ -267,6 +267,10 @@ namespace SourceGit.Views
                             repo.SelectedViewIndex = 2;
                             e.Handled = true;
                             return;
+                        case Key.D4 or Key.NumPad4:
+                            repo.ToggleTodoPanel();
+                            e.Handled = true;
+                            return;
                         case Key.P when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                             vm.CommandPalette = new ViewModels.RepositoryCommandPalette(repo);
                             e.Handled = true;
@@ -291,6 +295,12 @@ namespace SourceGit.Views
                             return;
                     }
                 }
+            }
+            else if (e.Key == Key.Escape && vm.ActivePage.Data is ViewModels.Repository { TodoPanel: { IsOpen: true } todoPanel })
+            {
+                todoPanel.IsOpen = false;
+                e.Handled = true;
+                return;
             }
             else if (e.Key == Key.Escape)
             {

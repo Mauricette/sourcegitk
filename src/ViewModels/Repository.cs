@@ -116,6 +116,11 @@ namespace SourceGit.ViewModels
             get => _stashesPage;
         }
 
+        public TodoPanel TodoPanel
+        {
+            get => _todoPanel;
+        }
+
         public bool IsDashboardVisible
         {
             get => SelectedViewIndex == 0;
@@ -556,6 +561,7 @@ namespace SourceGit.ViewModels
             _histories = new Histories(this);
             _workingCopy = new WorkingCopy(this) { CommitMessage = _uiStates.LastCommitMessage };
             _stashesPage = new StashesPage(this);
+            _todoPanel = new TodoPanel(this, _gitCommonDir);
             _selectedViewIndex = Preferences.Instance.ShowLocalChangesByDefault ? 1 : 0;
             _lastFetchTime = DateTime.Now;
             _autoFetchTimer = new Timer(AutoFetchByTimer, null, 5000, 5000);
@@ -605,6 +611,8 @@ namespace SourceGit.ViewModels
 
         public void ShowPopup(Popup popup)
         {
+            _todoPanel.IsOpen = false;
+
             var page = GetOwnerPage();
             if (page != null)
                 page.Popup = popup;
@@ -612,11 +620,23 @@ namespace SourceGit.ViewModels
 
         public async Task ShowAndStartPopupAsync(Popup popup)
         {
+            _todoPanel.IsOpen = false;
+
             var page = GetOwnerPage();
             page.Popup = popup;
 
             if (popup.CanStartDirectly())
                 await page.ProcessPopupAsync();
+        }
+
+        public void ToggleTodoPanel()
+        {
+            // Under a popup, the Enter key would confirm the popup instead of adding a task.
+            var isPopupOpen = GetOwnerPage() is { Popup: not null };
+            if (IsBare || isPopupOpen)
+                return;
+
+            _todoPanel.IsOpen = !_todoPanel.IsOpen;
         }
 
         public bool IsGitFlowEnabled()
@@ -1488,6 +1508,7 @@ namespace SourceGit.ViewModels
                         return;
 
                     _workingCopy.SetData(changes);
+                    _todoPanel.Reload();
                     LocalChangesCount = changes.Count;
                     OnPropertyChanged(nameof(InProgressContext));
                     GetOwnerPage()?.ChangeDirtyState(Models.DirtyState.HasLocalChanges, changes.Count == 0);
@@ -2093,6 +2114,7 @@ namespace SourceGit.ViewModels
         private Histories _histories = null;
         private WorkingCopy _workingCopy = null;
         private StashesPage _stashesPage = null;
+        private TodoPanel _todoPanel = null;
         private int _selectedViewIndex = 0;
 
         private int _localBranchesCount = 0;
