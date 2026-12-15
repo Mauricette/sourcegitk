@@ -11,11 +11,17 @@ A fork of [SourceGit](https://github.com/sourcegit-org/sourcegit), the open-sour
 * Separate BRANCH / TAG, GRAPH and COMMIT MESSAGE columns, which can be reordered and resized.
 * Compact branch and tag labels (one per commit, with a "+N" badge), lane-colored rows, date separators and a preview of the commit body.
 * Commit details on the right, a softer dark theme and lighter text, in Open Sans.
+* Your local changes are the first row of the graph, with the number of modified, added and deleted files. Click it to stage files and commit without leaving the history.
+* A green "Stage" or red "Unstage" button on the file under the pointer, and one for all the changes at once.
 * One click on a changed file opens its diff in place of the history (Esc closes it).
 * A to-do list in each repository (Ctrl+4). Your tasks stay on your computer, in the repository's `.git` folder, and you can share any of them with your team through a `TODO.md` file to commit.
 * Installs and runs next to SourceGit, with its own settings.
 
+![Local changes as the first row of the graph, with the files to stage and the commit message](./screenshots/sourcegitk-local-changes.png)
+
 ![A commit's file diff in place of the history](./screenshots/sourcegitk-diff.png)
+
+![The to-do list of a repository](./screenshots/sourcegitk-todo.png)
 
 ## Download
 
