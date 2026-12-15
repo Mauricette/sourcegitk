@@ -8,9 +8,66 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="SourceGit.Views.WorkingCopy"
              x:DataType="vm:WorkingCopy">
+  <UserControl.Styles>
+    <!-- The row under the pointer has a button to stage or unstage it. The other rows have it too but transparent, so that
+         a quick click never goes through it. The rows can be wider than the list: it stays at the right of the visible part. -->
+    <Style Selector="v|ChangeCollectionView ListBoxItem">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Background="{TemplateBinding Background}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              Padding="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+
+            <Canvas Name="PART_RowButton" Opacity="0">
+              <Panel Canvas.Left="{Binding Offset.X, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                     Width="{Binding Viewport.Width, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                     Height="24">
+                <Border Margin="0,0,14,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="{DynamicResource Brush.Contents}"
+                        CornerRadius="3">
+                  <Panel>
+                    <Button Classes="flat stage"
+                            Height="20"
+                            Padding="6,0"
+                            Focusable="False"
+                            Content="{DynamicResource Text.FileCM.Stage}"
+                            Click="OnStageRowButtonClicked"
+                            IsVisible="{Binding $parent[v:ChangeCollectionView].IsUnstagedChange}"/>
+                    <Button Classes="flat unstage"
+                            Height="20"
+                            Padding="6,0"
+                            Focusable="False"
+                            Content="{DynamicResource Text.FileCM.Unstage}"
+                            Click="OnUnstageRowButtonClicked"
+                            IsVisible="{Binding !$parent[v:ChangeCollectionView].IsUnstagedChange}"/>
+                  </Panel>
+                </Border>
+              </Panel>
+            </Canvas>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+
+      <Style Selector="^.hovered /template/ Canvas#PART_RowButton">
+        <Setter Property="Opacity" Value="1"/>
+      </Style>
+      <Style Selector="^:pointerover:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+      </Style>
+      <Style Selector="^.hovered:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
   <Grid x:Name="MainLayout" SizeChanged="OnMainLayoutSizeChanged" Background="{DynamicResource Brush.SubPanel}">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.WorkingCopyLeftWidth, Mode=TwoWay}" MinWidth="300"/>
+      <ColumnDefinition Width="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.WorkingCopyLeftWidth, Mode=TwoWay}" MinWidth="340"/>
       <ColumnDefinition Width="4"/>
       <ColumnDefinition Width="*" MinWidth="470"/>
     </Grid.ColumnDefinitions>
@@ -140,23 +197,15 @@
               <Path Width="14" Height="14" Margin="0,6,0,0" Data="{StaticResource Icons.Down}"/>
             </Button>
             <Button Grid.Column="8"
-                    Classes="icon_button"
-                    Width="26" Height="14"
-                    Padding="0"
+                    Classes="flat stage"
+                    Height="20"
+                    Margin="4,0,6,0"
+                    Padding="6,0"
+                    Content="{DynamicResource Text.WorkingCopy.Unstaged.StageAll}"
                     HotKey="{OnPlatform Ctrl+Shift+S, macOS=⌘+Shift+S}"
-                    Click="OnStageAllButtonClicked">
-              <ToolTip.Tip>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="{DynamicResource Text.WorkingCopy.Unstaged.StageAll}" VerticalAlignment="Center"/>
-                  <TextBlock Margin="16,0,0,0"
-                             Text="{OnPlatform Ctrl+Shift+S, macOS=⌘+⇧+S}"
-                             Foreground="{DynamicResource MenuFlyoutItemKeyboardAcceleratorTextForeground}"
-                             FontSize="11"
-                             VerticalAlignment="Center"/>
-                </StackPanel>
-              </ToolTip.Tip>
-              <Path Width="14" Height="14" Data="{StaticResource Icons.DoubleDown}"/>
-            </Button>
+                    Click="OnStageAllButtonClicked"
+                    IsEnabled="{Binding VisibleUnstaged.Count, Converter={x:Static c:IntConverters.IsGreaterThanZero}}"
+                    ToolTip.Tip="{OnPlatform Ctrl+Shift+S, macOS=⌘+⇧+S}"/>
           </Grid>
         </Border>
 
@@ -205,19 +254,16 @@
               </ToolTip.Tip>
               <Path Width="14" Height="14" Margin="0,6,0,0" Data="{StaticResource Icons.Up}"/>
             </Button>
-            <Button Grid.Column="5" Classes="icon_button" Width="26" Height="14" Padding="0" HotKey="{OnPlatform Ctrl+Shift+U, macOS=⌘+Shift+U}" Click="OnUnstageAllButtonClicked">
-              <ToolTip.Tip>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="{DynamicResource Text.WorkingCopy.Staged.UnstageAll}" VerticalAlignment="Center"/>
-                  <TextBlock Margin="16,0,0,0"
-                             Text="{OnPlatform Ctrl+Shift+U, macOS=⌘+⇧+U}"
-                             FontSize="11"
-                             VerticalAlignment="Center"
-                             Foreground="{DynamicResource MenuFlyoutItemKeyboardAcceleratorTextForeground}"/>
-                </StackPanel>
-              </ToolTip.Tip>
-              <Path Width="14" Height="14" Data="{StaticResource Icons.DoubleUp}"/>
-            </Button>
+            <Button Grid.Column="5"
+                    Classes="flat unstage"
+                    Height="20"
+                    Margin="4,0,6,0"
+                    Padding="6,0"
+                    Content="{DynamicResource Text.WorkingCopy.Staged.UnstageAll}"
+                    HotKey="{OnPlatform Ctrl+Shift+U, macOS=⌘+Shift+U}"
+                    Click="OnUnstageAllButtonClicked"
+                    IsEnabled="{Binding VisibleStaged.Count, Converter={x:Static c:IntConverters.IsGreaterThanZero}}"
+                    ToolTip.Tip="{OnPlatform Ctrl+Shift+U, macOS=⌘+⇧+U}"/>
           </Grid>
         </Border>
 

@@ -710,6 +710,25 @@
   <Style Selector="Button.flat.primary ToolTip TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.FG1}"/>
   </Style>
+  <Style Selector="Button.flat.stage">
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="BorderBrush" Value="#5CB65C"/>
+    <Setter Property="Background" Value="#305CB65C"/>
+  </Style>
+  <Style Selector="Button.flat.stage:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="#605CB65C"/>
+  </Style>
+  <Style Selector="Button.flat.unstage">
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="BorderBrush" Value="#D9443F"/>
+    <Setter Property="Background" Value="#30D9443F"/>
+  </Style>
+  <Style Selector="Button.flat.unstage:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="#60D9443F"/>
+  </Style>
+  <Style Selector="Button.flat.stage:disabled, Button.flat.unstage:disabled">
+    <Setter Property="Opacity" Value=".4"/>
+  </Style>
 
   <Style Selector="ListBox.repo_left_content_list">
     <Setter Property="Background" Value="Transparent"/>

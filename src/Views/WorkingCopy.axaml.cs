@@ -88,7 +88,7 @@ namespace SourceGit.Views
 
             var layout = ViewModels.Preferences.Instance.Layout;
             var width = grid.Bounds.Width;
-            var leftWidth = Math.Max(width - 304, 300);
+            var leftWidth = Math.Max(width - 304, 340);
 
             if (layout.WorkingCopyLeftWidth.Value - leftWidth > 1.0)
                 layout.WorkingCopyLeftWidth = new GridLength(leftWidth, GridUnitType.Pixel);
@@ -283,6 +283,20 @@ namespace SourceGit.Views
             e.Handled = true;
         }
 
+        private async void OnStageRowButtonClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { DataContext: { } row })
+            {
+                var changes = new ViewModels.ChangeSelection(new[] { row });
+                var isSelected = !changes.IsChanged(vm.SelectedUnstaged);
+                var next = isSelected ? UnstagedChangesView.GetNextChangeWithoutSelection() : null;
+                await vm.StageChangesAsync(changes.Changes, next);
+                UnstagedChangesView.TakeFocus();
+            }
+
+            e.Handled = true;
+        }
+
         private async void OnUnstageSelectedButtonClicked(object _, RoutedEventArgs e)
         {
             if (DataContext is ViewModels.WorkingCopy { SelectedStaged: { Count: > 0 } selection } vm)
@@ -299,6 +313,20 @@ namespace SourceGit.Views
         {
             if (DataContext is ViewModels.WorkingCopy { IsShown: true } vm)
                 await vm.UnstageChangesAsync(vm.VisibleStaged, null);
+
+            e.Handled = true;
+        }
+
+        private async void OnUnstageRowButtonClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { DataContext: { } row })
+            {
+                var changes = new ViewModels.ChangeSelection(new[] { row });
+                var isSelected = !changes.IsChanged(vm.SelectedStaged);
+                var next = isSelected ? StagedChangesView.GetNextChangeWithoutSelection() : null;
+                await vm.UnstageChangesAsync(changes.Changes, next);
+                StagedChangesView.TakeFocus();
+            }
 
             e.Handled = true;
         }

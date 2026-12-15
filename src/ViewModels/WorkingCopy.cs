@@ -401,7 +401,9 @@ namespace SourceGit.ViewModels
 
                 if (succ)
                 {
-                    _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
+                    if (next != null)
+                        _selectedUnstaged = new(new List<Models.Change> { next });
+
                     _repo.MarkWorkingCopyDirtyManually();
                 }
             }
@@ -450,7 +452,9 @@ namespace SourceGit.ViewModels
 
                 if (succ)
                 {
-                    _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
+                    if (next != null)
+                        _selectedStaged = new(new List<Models.Change> { next });
+
                     _repo.MarkWorkingCopyDirtyManually();
                 }
             }
