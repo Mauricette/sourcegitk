@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -13,19 +14,81 @@ namespace SourceGit.Views
 {
     public partial class WorkingCopy : UserControl
     {
+        public static readonly StyledProperty<bool> IsInHistoryProperty =
+            AvaloniaProperty.Register<WorkingCopy, bool>(nameof(IsInHistory));
+
+        // In the details panel of the history instead of its own page. The diff of the selected file is then shown in
+        // place of the commit list.
+        public bool IsInHistory
+        {
+            get => GetValue(IsInHistoryProperty);
+            set => SetValue(IsInHistoryProperty, value);
+        }
+
+        public static readonly StyledProperty<bool> IsStackedProperty =
+            AvaloniaProperty.Register<WorkingCopy, bool>(nameof(IsStacked));
+
+        // In the history, whether the commit message goes below the changes or next to them.
+        public bool IsStacked
+        {
+            get => GetValue(IsStackedProperty);
+            set => SetValue(IsStackedProperty, value);
+        }
+
         public WorkingCopy()
         {
             InitializeComponent();
         }
 
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+
+            if (change.Property == IsInHistoryProperty || change.Property == IsStackedProperty)
+                UpdateLayoutInHistory();
+        }
+
+        private void UpdateLayoutInHistory()
+        {
+            if (!IsInHistory)
+                return;
+
+            CommitArea.Children.Remove(DiffArea);
+            CommitArea.Children.Remove(DiffSplitter);
+            CommitArea.RowDefinitions = new RowDefinitions("0,0,*,Auto");
+
+            if (IsStacked)
+            {
+                MainLayout.ColumnDefinitions = new ColumnDefinitions("*");
+                MainLayout.RowDefinitions = new RowDefinitions("*,4,180");
+                MainSplitter.BorderThickness = new Thickness(0, 1, 0, 0);
+                PlaceInMainLayout(MainSplitter, 1, 0);
+                PlaceInMainLayout(CommitArea, 2, 0);
+            }
+            else
+            {
+                MainLayout.ColumnDefinitions = new ColumnDefinitions("*,4,*");
+                MainLayout.RowDefinitions = new RowDefinitions("*");
+                MainSplitter.BorderThickness = new Thickness(1, 0, 0, 0);
+                PlaceInMainLayout(MainSplitter, 0, 1);
+                PlaceInMainLayout(CommitArea, 0, 2);
+            }
+        }
+
+        private static void PlaceInMainLayout(Control control, int row, int column)
+        {
+            Grid.SetRow(control, row);
+            Grid.SetColumn(control, column);
+        }
+
         private void OnMainLayoutSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (sender is not Grid grid)
+            if (IsInHistory || sender is not Grid grid)
                 return;
 
             var layout = ViewModels.Preferences.Instance.Layout;
             var width = grid.Bounds.Width;
-            var leftWidth = Math.Max(width - 304, 300);
+            var leftWidth = Math.Max(width - 304, 340);
 
             if (layout.WorkingCopyLeftWidth.Value - leftWidth > 1.0)
                 layout.WorkingCopyLeftWidth = new GridLength(leftWidth, GridUnitType.Pixel);
@@ -214,8 +277,22 @@ namespace SourceGit.Views
 
         private async void OnStageAllButtonClicked(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { IsEffectivelyVisible: true })
+            if (DataContext is ViewModels.WorkingCopy { IsShown: true } vm)
                 await vm.StageChangesAsync(vm.VisibleUnstaged, null);
+
+            e.Handled = true;
+        }
+
+        private async void OnStageRowButtonClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { DataContext: { } row })
+            {
+                var changes = new ViewModels.ChangeSelection(new[] { row });
+                var isSelected = !changes.IsChanged(vm.SelectedUnstaged);
+                var next = isSelected ? UnstagedChangesView.GetNextChangeWithoutSelection() : null;
+                await vm.StageChangesAsync(changes.Changes, next);
+                UnstagedChangesView.TakeFocus();
+            }
 
             e.Handled = true;
         }
@@ -234,8 +311,22 @@ namespace SourceGit.Views
 
         private async void OnUnstageAllButtonClicked(object sender, RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { IsEffectivelyVisible: true })
+            if (DataContext is ViewModels.WorkingCopy { IsShown: true } vm)
                 await vm.UnstageChangesAsync(vm.VisibleStaged, null);
+
+            e.Handled = true;
+        }
+
+        private async void OnUnstageRowButtonClicked(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.WorkingCopy vm && sender is Button { DataContext: { } row })
+            {
+                var changes = new ViewModels.ChangeSelection(new[] { row });
+                var isSelected = !changes.IsChanged(vm.SelectedStaged);
+                var next = isSelected ? StagedChangesView.GetNextChangeWithoutSelection() : null;
+                await vm.UnstageChangesAsync(changes.Changes, next);
+                StagedChangesView.TakeFocus();
+            }
 
             e.Handled = true;
         }

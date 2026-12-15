@@ -149,7 +149,8 @@ namespace SourceGit.Views
         }
 
         // A translucent band in the lane color, from the commit dot to the right edge of the graph column,
-        // ended by a solid bar: the bars of all the rows line up (GitKraken-like).
+        // ended by a solid bar: the bars of all the rows line up (GitKraken-like). The local changes stand out
+        // with a stronger band, without bar.
         private static void DrawRowBands(DrawingContext context, Models.CommitGraph graph, double top, double bottom, double rowHeight, double bandEnd)
         {
             foreach (var dot in graph.Dots)
@@ -170,6 +171,12 @@ namespace SourceGit.Views
                 var bandHeight = rowHeight - 2;
 
                 var band = new Rect(bandStart, bandTop, bandEnd - bandStart, bandHeight);
+                if (dot.Type == Models.CommitGraph.DotType.WorkInProgress)
+                {
+                    context.FillRectangle(new SolidColorBrush(color, WORK_IN_PROGRESS_BAND_OPACITY), band);
+                    continue;
+                }
+
                 context.FillRectangle(new SolidColorBrush(color, BAND_OPACITY), band);
 
                 var bar = new Rect(bandEnd - BAND_BAR_WIDTH, bandTop, BAND_BAR_WIDTH, bandHeight);
@@ -250,6 +257,9 @@ namespace SourceGit.Views
 
         private static string GetDateGroupLabel(Models.Commit commit)
         {
+            if (commit.IsWorkInProgress)
+                return App.Text("Period.Today");
+
             var date = DateTime.UnixEpoch.AddSeconds(commit.CommitterTime).ToLocalTime().Date;
             var today = DateTime.Today;
             var days = (today - date).Days;
@@ -334,6 +344,9 @@ namespace SourceGit.Views
                     break;
 
                 var pen = line.IsHighlighted ? Models.CommitGraph.GetPen(line.Color) : grayedPen;
+                if (line.IsDashed)
+                    pen = new Pen(pen.Brush, pen.Thickness, s_dashedLineStyle);
+
                 context.DrawGeometry(null, pen, CreateRoundedLine(points, rowHeight));
             }
         }
@@ -401,6 +414,12 @@ namespace SourceGit.Views
                     continue;
                 }
 
+                if (dot.Type == Models.CommitGraph.DotType.WorkInProgress)
+                {
+                    DrawWorkInProgressBubble(context, center, pen.Brush, background);
+                    continue;
+                }
+
                 if (dot.IsHighlighted)
                 {
                     DrawAvatarBubble(context, dot, center, pen, background);
@@ -411,6 +430,17 @@ namespace SourceGit.Views
                         DrawAvatarBubble(context, dot, center, pen, background);
                 }
             }
+        }
+
+        // The local changes: an empty bubble, with a dashed ring. Its background goes past the ring, so that the dashes
+        // stand out when the row is selected.
+        private static void DrawWorkInProgressBubble(DrawingContext context, Point center, IBrush ringBrush, IBrush background)
+        {
+            var backgroundRadius = BUBBLE_RADIUS + WORK_IN_PROGRESS_RING_THICKNESS;
+            context.DrawEllipse(background, null, center, backgroundRadius, backgroundRadius);
+
+            var ringPen = new Pen(ringBrush, WORK_IN_PROGRESS_RING_THICKNESS, s_dashedRingStyle);
+            context.DrawEllipse(null, ringPen, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
         }
 
         private void DrawAvatarBubble(DrawingContext context, Models.CommitGraph.Dot dot, Point center, Pen pen, IBrush background)
@@ -481,6 +511,15 @@ namespace SourceGit.Views
             return Colors.White;
         }
 
+        // Dashes spread evenly around the ring of the local changes. Their lengths are in multiples of the ring's
+        // thickness.
+        private static DashStyle CreateDashedRingStyle()
+        {
+            var ringLength = 2 * Math.PI * BUBBLE_RADIUS / WORK_IN_PROGRESS_RING_THICKNESS;
+            var dashAndGap = ringLength / WORK_IN_PROGRESS_RING_DASHES;
+            return new DashStyle([dashAndGap * 0.6, dashAndGap * 0.4], 0);
+        }
+
         private static Color GetPenColor(Pen pen)
         {
             if (pen.Brush is ISolidColorBrush solid)
@@ -532,11 +571,16 @@ namespace SourceGit.Views
         private const double CORNER_RADIUS = 5;
         private const double BAND_OPACITY = 0.18;
         private const double BAND_BAR_WIDTH = 3;
+        private const double WORK_IN_PROGRESS_BAND_OPACITY = 0.5;
+        private const double WORK_IN_PROGRESS_RING_THICKNESS = 2;
+        private const int WORK_IN_PROGRESS_RING_DASHES = 12;
         private const double DATE_LABEL_PADDING = 6;
         private const double DATE_LABEL_RIGHT_MARGIN = 16;
         private const double REF_LINK_THICKNESS = 1;
 
         private static readonly IBrush s_grayedRefLinkBrush = new SolidColorBrush(Colors.Gray, 0.4);
+        private static readonly DashStyle s_dashedLineStyle = new DashStyle([2, 1], 0);
+        private static readonly DashStyle s_dashedRingStyle = CreateDashedRingStyle();
 
         private readonly Dictionary<string, Bitmap> _avatars = new Dictionary<string, Bitmap>();
         private Models.CommitGraph _graph = null;

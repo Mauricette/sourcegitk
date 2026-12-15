@@ -26,7 +26,17 @@ namespace SourceGit.Models
         public List<Decorator> Decorators { get; set; } = new();
 
         public bool IsMerged { get; set; } = false;
-        public int Color { get; set; } = 0;
+
+        // The first row of the history, when there are local changes: they look like a commit on top of HEAD.
+        // Null for a real commit.
+        public LocalChangesSummary LocalChanges { get; init; } = null;
+        public bool IsWorkInProgress => LocalChanges != null;
+
+        public int Color
+        {
+            get => _color;
+            set => SetProperty(ref _color, value);
+        }
 
         public bool IsHighlightedInGraph
         {
@@ -156,6 +166,7 @@ namespace SourceGit.Models
 
         private const int MAX_DESCRIPTION_LENGTH = 200;
 
+        private int _color = 0;
         private bool _isHighlightedInGraph = false;
     }
 

@@ -29,7 +29,8 @@ namespace SourceGit.Models
     // GitKraken-like graph: every branch keeps its own column from its first commit to its last one (no line
     // ever moves sideways), a freed column is reused, and each column has its own color. Lines are made of
     // straight segments: a merge goes horizontally to the column of the merged commit, then down to it; a
-    // branch goes down its column to the row of the commit it starts from, then horizontally to it.
+    // branch goes down its column to the row of the commit it starts from, then horizontally to it. The local
+    // changes, when there are some, are the first row: a dashed line goes down from them to HEAD.
     // Heights are counted in rows (the dot of row N is at N + 0.5): Views.CommitGraph multiplies them by the
     // row height.
     public class CommitGraph
@@ -59,11 +60,12 @@ namespace SourceGit.Models
         }
 
         // A line made of vertical and horizontal segments between its points.
-        public class Path(int color, bool isHighlighted)
+        public class Path(int color, bool isHighlighted, bool isDashed = false)
         {
             public List<Point> Points { get; } = [];
             public int Color { get; } = color;
             public bool IsHighlighted { get; } = isHighlighted;
+            public bool IsDashed { get; } = isDashed;
         }
 
         public enum DotType
@@ -71,6 +73,7 @@ namespace SourceGit.Models
             Default,
             Head,
             Merge,
+            WorkInProgress,
         }
 
         public class Dot
@@ -155,11 +158,8 @@ namespace SourceGit.Models
                 {
                     column = lane.Column;
 
-                    if (isHighlighted && !lane.IsHighlighted && commit.Parents.Count > 0)
-                    {
-                        lane.Highlight(y);
-                        graph.Paths.Add(lane.Path);
-                    }
+                    if (commit.Parents.Count > 0)
+                        UpdateLaneStyle(graph, lane, y, isHighlighted);
                 }
                 else
                 {
@@ -168,7 +168,7 @@ namespace SourceGit.Models
 
                     if (commit.Parents.Count > 0)
                     {
-                        lane = new Lane(column, row, isHighlighted, new Point(ColumnX(column), y));
+                        lane = new Lane(column, row, isHighlighted, new Point(ColumnX(column), y), commit.IsWorkInProgress);
                         columns[column] = lane;
                         graph.Paths.Add(lane.Path);
                     }
@@ -176,7 +176,9 @@ namespace SourceGit.Models
 
                 var position = new Point(ColumnX(column), y);
                 var dot = new Dot() { Center = position, Color = ColorOf(column), IsHighlighted = isHighlighted, Commit = commit };
-                if (commit.IsCurrentHead)
+                if (commit.IsWorkInProgress)
+                    dot.Type = DotType.WorkInProgress;
+                else if (commit.IsCurrentHead)
                     dot.Type = DotType.Head;
                 else if (commit.Parents.Count > 1)
                     dot.Type = DotType.Merge;
@@ -250,17 +252,25 @@ namespace SourceGit.Models
 
             // The line joins the lane half a row below the merge commit.
             var joinY = mergeDot.Y + HALF_ROW;
-            if (isHighlighted && !target.IsHighlighted)
-            {
-                target.Highlight(joinY);
-                graph.Paths.Add(target.Path);
-            }
+            UpdateLaneStyle(graph, target, joinY, isHighlighted);
 
             var line = new Path(target.Path.Color, isHighlighted);
             line.Points.Add(mergeDot);
             line.Points.Add(new Point(target.X, mergeDot.Y));
             line.Points.Add(new Point(target.X, joinY));
             graph.Paths.Add(line);
+        }
+
+        // From the given height on, the line of a lane is highlighted when a highlighted commit or line reaches it,
+        // and solid even if it comes from the local changes.
+        private static void UpdateLaneStyle(CommitGraph graph, Lane lane, double y, bool isHighlighted)
+        {
+            var becomesHighlighted = isHighlighted && !lane.IsHighlighted;
+            if (!becomesHighlighted && !lane.Path.IsDashed)
+                return;
+
+            lane.StartNewPath(y, isHighlighted || lane.IsHighlighted);
+            graph.Paths.Add(lane.Path);
         }
 
         private static List<Lane> FindLanesWaitingFor(List<Lane> columns, string sha)
@@ -320,12 +330,12 @@ namespace SourceGit.Models
         // A column of the graph, from the commit (or the merge) that opens it to the commit it ends on.
         private class Lane
         {
-            public Lane(int column, int startRow, bool isHighlighted, Point start)
+            public Lane(int column, int startRow, bool isHighlighted, Point start, bool isDashed = false)
             {
                 Column = column;
                 X = ColumnX(column);
                 StartRow = startRow;
-                Path = new Path(ColorOf(column), isHighlighted);
+                Path = new Path(ColorOf(column), isHighlighted, isDashed);
                 Path.Points.Add(start);
             }
 
@@ -342,13 +352,13 @@ namespace SourceGit.Models
             public Path Path { get; private set; }
             public bool IsHighlighted { get => Path.IsHighlighted; }
 
-            // From the given height on, the lane is drawn highlighted.
-            public void Highlight(double y)
+            // Ends the line at the given height and goes on from there with a new one.
+            public void StartNewPath(double y, bool isHighlighted)
             {
                 var start = new Point(X, y);
                 Path.Points.Add(start);
 
-                Path = new Path(Path.Color, true);
+                Path = new Path(Path.Color, isHighlighted);
                 Path.Points.Add(start);
             }
 

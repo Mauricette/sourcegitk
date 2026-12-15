@@ -28,8 +28,8 @@
                              Classes="static_scrollbar"
                              ScrollViewer.AllowAutoHide="False"
                              Background="Transparent"
-                             ItemsSource="{Binding Commits, Mode=OneWay}"
-                             TotalCommits="{Binding Commits.Count, Mode=OneWay}"
+                             Commits="{Binding Commits, Mode=OneWay}"
+                             WorkInProgress="{Binding WorkInProgress, Mode=OneWay}"
                              SelectedCommits="{Binding SelectedCommits, Mode=TwoWay}"
                              ColumnHeaderHeight="24"
                              RowHeight="28"
@@ -116,6 +116,7 @@
                                          ShowOnlyFirstLabel="True"
                                          ShowLinkToGraph="{Binding $parent[v:Histories].AreRefsLinkedToGraph}"
                                          UseGraphColor="{Binding IsHighlightedInGraph, Mode=OneWay}"
+                                         GraphColor="{Binding Color, Mode=OneWay}"
                                          UseCompactBranchNames="{Binding Source={x:Static vm:Preferences.Instance}, Path=UseCompactBranchNamesInGraph}"
                                          HasSingleRemote="{Binding $parent[v:Histories].HasSingleRemote}"/>
                 </Border>
@@ -170,7 +171,34 @@
                                             DescriptionForeground="{DynamicResource Brush.FG2}"
                                             IssueTrackers="{Binding $parent[v:Histories].IssueTrackers}"
                                             FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
-                                            Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"/>
+                                            Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
+                                            IsVisible="{Binding !IsWorkInProgress}"/>
+
+                  <!-- The local changes: how many files are modified, added and deleted -->
+                  <ContentControl Grid.Column="2" VerticalAlignment="Center" Content="{Binding LocalChanges}">
+                    <ContentControl.DataTemplates>
+                      <DataTemplate DataType="m:LocalChangesSummary">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                          <TextBlock Text="// WIP" Opacity="0.7"/>
+
+                          <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding Modified, Converter={x:Static c:IntConverters.IsGreaterThanZero}}">
+                            <Path Width="11" Height="11" Data="{StaticResource Icons.Edit}" Fill="Goldenrod"/>
+                            <TextBlock Text="{Binding Modified}"/>
+                          </StackPanel>
+
+                          <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding Added, Converter={x:Static c:IntConverters.IsGreaterThanZero}}">
+                            <Path Width="11" Height="11" Data="{StaticResource Icons.Plus}" Fill="LimeGreen"/>
+                            <TextBlock Text="{Binding Added}"/>
+                          </StackPanel>
+
+                          <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding Deleted, Converter={x:Static c:IntConverters.IsGreaterThanZero}}">
+                            <Path Width="11" Height="11" Data="{StaticResource Icons.Minus}" Fill="Tomato"/>
+                            <TextBlock Text="{Binding Deleted}"/>
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.DataTemplates>
+                  </ContentControl>
                 </Grid>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
@@ -191,9 +219,10 @@
                             VerticalAlignment="Center"
                             User="{Binding Author}"
                             Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
+                            IsVisible="{Binding !IsWorkInProgress}"
                             IsHitTestVisible="False"/>
 
-                  <Border Grid.Column="1" Padding="8,0" ClipToBounds="True">
+                  <Border Grid.Column="1" Padding="8,0" ClipToBounds="True" IsVisible="{Binding !IsWorkInProgress}">
                     <TextBlock Text="{Binding Author.Name}"
                                FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
                                Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
@@ -215,7 +244,8 @@
                   <TextBlock Text="{Binding SHA, Converter={x:Static c:StringConverters.ToShortSHA}}"
                              FontFamily="{DynamicResource Fonts.Monospace}"
                              FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
-                             Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"/>
+                             Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
+                             IsVisible="{Binding !IsWorkInProgress}"/>
                 </Border>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
@@ -232,6 +262,7 @@
                   <v:CommitTimeTextBlock FontFeatures="+tnum"
                                          FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
                                          Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
+                                         IsVisible="{Binding !IsWorkInProgress}"
                                          Timestamp="{Binding AuthorTime, Mode=OneWay}"
                                          ShowAsDateTime="{Binding Source={x:Static vm:Preferences.Instance}, Path=!DisplayTimeAsPeriodInHistories, Mode=OneWay}"
                                          DateTimeFormat="{Binding Source={x:Static vm:Preferences.Instance}, Path=DateTimeFormat, Mode=OneWay}"
@@ -252,6 +283,7 @@
                   <v:CommitTimeTextBlock FontWeight="{Binding IsCurrentHead, Converter={x:Static c:BoolConverters.IsCurrentToFontWeight}}"
                                          FontFeatures="+tnum"
                                          Opacity="{Binding IsMerged, Converter={x:Static c:BoolConverters.IsMergedToOpacity}}"
+                                         IsVisible="{Binding !IsWorkInProgress}"
                                          Timestamp="{Binding CommitterTime, Mode=OneWay}"
                                          ShowAsDateTime="{Binding Source={x:Static vm:Preferences.Instance}, Path=!DisplayTimeAsPeriodInHistories, Mode=OneWay}"
                                          DateTimeFormat="{Binding Source={x:Static vm:Preferences.Instance}, Path=DateTimeFormat, Mode=OneWay}"
@@ -327,6 +359,7 @@
                                  FontSize="12"
                                  IsStacked="True"
                                  UseGraphColor="{Binding IsHighlightedInGraph, Mode=OneWay}"
+                                 GraphColor="{Binding Color, Mode=OneWay}"
                                  UseCompactBranchNames="{Binding Source={x:Static vm:Preferences.Instance}, Path=UseCompactBranchNamesInGraph}"
                                  HasSingleRemote="{Binding $parent[v:Histories].HasSingleRemote}"/>
         </Border>
@@ -348,7 +381,7 @@
 
       <v:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}"/>
 
-      <!-- Diff of a file chosen in the commit details, shown in place of the commit list -->
+      <!-- Diff of a file chosen in the details of a commit or of the local changes, shown in place of the commit list -->
       <ContentControl Content="{Binding DetailContext, Mode=OneWay}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:CommitDetail">
@@ -358,6 +391,38 @@
                   <Border Background="{DynamicResource Brush.SubPanel}" Padding="4">
                     <v:DiffView CanClose="True" CloseRequested="OnOpenedChangeDiffCloseRequested"/>
                   </Border>
+                </DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:WorkingCopy">
+            <ContentControl Content="{Binding DetailContext, Mode=OneWay}">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:DiffContext">
+                  <Border Background="{DynamicResource Brush.SubPanel}" Padding="4">
+                    <v:DiffView CanClose="True" CloseRequested="OnOpenedChangeDiffCloseRequested"/>
+                  </Border>
+                </DataTemplate>
+
+                <DataTemplate DataType="vm:Conflict">
+                  <Grid Background="{DynamicResource Brush.SubPanel}">
+                    <v:Conflict Margin="4"/>
+                    <Button Classes="icon_button"
+                            Width="28" Height="28"
+                            Margin="0,8,8,0"
+                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Click="OnOpenedChangeDiffCloseRequested">
+                      <ToolTip.Tip>
+                        <TextBlock>
+                          <Run Text="{DynamicResource Text.Diff.Close}"/>
+                          <Run Text=" "/>
+                          <Run Text="Esc" FontSize="11" Foreground="{DynamicResource MenuFlyoutItemKeyboardAcceleratorTextForeground}"/>
+                        </TextBlock>
+                      </ToolTip.Tip>
+                      <Path Width="10" Height="10" Stretch="Uniform" Data="{StaticResource Icons.Window.Close}"/>
+                    </Button>
+                  </Grid>
                 </DataTemplate>
               </ContentControl.DataTemplates>
             </ContentControl>
@@ -422,6 +487,22 @@
 
           <DataTemplate DataType="vm:CommitDetail">
             <v:CommitDetail IsDetailsPanelExpanded="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:WorkingCopy">
+            <TabControl Padding="0">
+              <TabItem>
+                <TabItem.Header>
+                  <Border Background="Transparent" PointerPressed="OnTabHeaderPointerPressed">
+                    <TextBlock Classes="tab_header" Text="{DynamicResource Text.Histories.LocalChanges}"/>
+                  </Border>
+                </TabItem.Header>
+
+                <v:WorkingCopy IsInHistory="True"
+                               IsStacked="{Binding Source={x:Static vm:Preferences.Instance}, Path=UseTwoColumnsLayoutInHistories, Mode=OneWay}"
+                               IsVisible="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
+              </TabItem>
+            </TabControl>
           </DataTemplate>
 
           <DataTemplate DataType="vm:RevisionCompare">

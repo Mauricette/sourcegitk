@@ -37,6 +37,11 @@ namespace SourceGit.Views
     {
         protected override Type StyleKeyOverride => typeof(ListBox);
 
+        public ChangeCollectionContainer()
+        {
+            LayoutUpdated += (_, _) => UpdateHoveredRow();
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (SelectedItems is [ViewModels.ChangeTreeNode node] && e.KeyModifiers == KeyModifiers.None)
@@ -73,6 +78,43 @@ namespace SourceGit.Views
                 base.OnKeyDown(e);
         }
 
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+
+            _pointerPosition = e.GetPosition(this);
+            UpdateHoveredRow();
+        }
+
+        protected override void OnPointerExited(PointerEventArgs e)
+        {
+            base.OnPointerExited(e);
+
+            // Also raised when the pointer moves while a button is pressed.
+            if (e.Pointer.Captured != null)
+                return;
+
+            _pointerPosition = null;
+            UpdateHoveredRow();
+        }
+
+        // Gives the class `hovered` to the row under the pointer. The state `:pointerover` is not reliable enough to show a
+        // button: it is lost when the pointer moves during a click, and wrong when the rows are replaced under the pointer.
+        private void UpdateHoveredRow()
+        {
+            foreach (var row in GetRealizedContainers())
+                row.Classes.Set("hovered", IsUnderPointer(row));
+        }
+
+        private bool IsUnderPointer(Control row)
+        {
+            if (_pointerPosition is not { } position)
+                return false;
+
+            return this.TranslatePoint(position, row) is { } positionInRow
+                && new Rect(row.Bounds.Size).Contains(positionInRow);
+        }
+
         private ViewModels.ChangeTreeNode FindParent(ViewModels.ChangeTreeNode item)
         {
             if (item.Depth == 0)
@@ -90,6 +132,8 @@ namespace SourceGit.Views
 
             return null;
         }
+
+        private Point? _pointerPosition = null;
     }
 
     public partial class ChangeCollectionView : UserControl

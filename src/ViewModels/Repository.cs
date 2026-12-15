@@ -94,6 +94,10 @@ namespace SourceGit.ViewModels
             {
                 if (SetProperty(ref _selectedViewIndex, value))
                 {
+                    // The file opened on the page of the local changes does not stay open over the graph, and vice versa.
+                    if (_histories.DetailContext == _workingCopy)
+                        _workingCopy.ClearSelection();
+
                     OnPropertyChanged(nameof(IsDashboardVisible));
                     OnPropertyChanged(nameof(IsWorkingCopyVisible));
                     OnPropertyChanged(nameof(IsStashesVisible));
@@ -129,6 +133,12 @@ namespace SourceGit.ViewModels
         public bool IsWorkingCopyVisible
         {
             get => SelectedViewIndex == 1;
+        }
+
+        // When their row is selected, the details panel of the history lists the local changes.
+        public bool AreLocalChangesShownInHistory
+        {
+            get => IsDashboardVisible && _histories.DetailContext == _workingCopy;
         }
 
         public bool IsStashesVisible
@@ -1508,6 +1518,7 @@ namespace SourceGit.ViewModels
                         return;
 
                     _workingCopy.SetData(changes);
+                    _histories.SetLocalChanges(changes);
                     _todoPanel.Reload();
                     LocalChangesCount = changes.Count;
                     OnPropertyChanged(nameof(InProgressContext));
