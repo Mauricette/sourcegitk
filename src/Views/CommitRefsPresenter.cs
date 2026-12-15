@@ -138,6 +138,16 @@ namespace SourceGit.Views
             set => SetValue(UseGraphColorProperty, value);
         }
 
+        public static readonly StyledProperty<int> GraphColorProperty =
+            AvaloniaProperty.Register<CommitRefsPresenter, int>(nameof(GraphColor));
+
+        // The lane color of the commit in the graph: it changes when its lane moves to another column.
+        public int GraphColor
+        {
+            get => GetValue(GraphColorProperty);
+            set => SetValue(GraphColorProperty, value);
+        }
+
         public static readonly StyledProperty<bool> AllowWrapProperty =
             AvaloniaProperty.Register<CommitRefsPresenter, bool>(nameof(AllowWrap));
 
@@ -232,7 +242,7 @@ namespace SourceGit.Views
             for (var i = 0; i < _items.Count; i++)
                 DrawLabel(context, _items[i], rects[i], background, headIcon);
 
-            if (ShowLinkToGraph && !AllowWrap && DataContext is Models.Commit commit)
+            if (ShowLinkToGraph && !AllowWrap)
             {
                 // From the last label to the right edge, where CommitGraph continues the line to the commit dot.
                 // Half a pixel down: a sharp 1px line, at the height used by CommitGraph.
@@ -240,7 +250,7 @@ namespace SourceGit.Views
                 var lineY = rects[^1].Center.Y + 0.5;
                 if (lineStart < Bounds.Width)
                 {
-                    var pen = new Pen(CommitGraph.GetRefLinkBrush(commit.Color, UseGraphColor), 1);
+                    var pen = new Pen(CommitGraph.GetRefLinkBrush(GraphColor, UseGraphColor), 1);
                     context.DrawLine(pen, new Point(lineStart, lineY), new Point(Bounds.Width, lineY));
                 }
             }
@@ -254,6 +264,7 @@ namespace SourceGit.Views
                 change.Property == FontSizeProperty ||
                 change.Property == ForegroundProperty ||
                 change.Property == UseGraphColorProperty ||
+                change.Property == GraphColorProperty ||
                 change.Property == UseCompactBranchNamesProperty ||
                 change.Property == HasSingleRemoteProperty ||
                 change.Property == BackgroundProperty ||
@@ -311,7 +322,7 @@ namespace SourceGit.Views
 
             // The labels are lightly filled with the lane color (gray when the commit is not highlighted). The label of
             // the current branch is filled with it entirely, with a text color that stands out on it.
-            var fill = useGraphColor ? Models.CommitGraph.GetPen(commit.Color).Brush : Brushes.Gray;
+            var fill = useGraphColor ? Models.CommitGraph.GetPen(GraphColor).Brush : Brushes.Gray;
             var headForeground = useGraphColor ? GetForegroundOn(fill) : foreground;
 
             var skippedIdx = new HashSet<int>();

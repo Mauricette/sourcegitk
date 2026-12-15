@@ -85,16 +85,29 @@ namespace SourceGit.Views
 
     public class HistoriesCommitList : DataGrid
     {
-        public static readonly DirectProperty<HistoriesCommitList, int> TotalCommitsProperty =
-            AvaloniaProperty.RegisterDirect<HistoriesCommitList, int>(
-                nameof(TotalCommits),
-                static o => o.TotalCommits,
-                static (o, v) => o.TotalCommits = v);
+        public static readonly DirectProperty<HistoriesCommitList, List<Models.Commit>> CommitsProperty =
+            AvaloniaProperty.RegisterDirect<HistoriesCommitList, List<Models.Commit>>(
+                nameof(Commits),
+                static o => o.Commits,
+                static (o, v) => o.Commits = v);
 
-        public int TotalCommits
+        public List<Models.Commit> Commits
         {
-            get => _totalCommits;
-            set => SetAndRaise(TotalCommitsProperty, ref _totalCommits, value);
+            get => _commits;
+            set => SetAndRaise(CommitsProperty, ref _commits, value);
+        }
+
+        public static readonly DirectProperty<HistoriesCommitList, Models.Commit> WorkInProgressProperty =
+            AvaloniaProperty.RegisterDirect<HistoriesCommitList, Models.Commit>(
+                nameof(WorkInProgress),
+                static o => o.WorkInProgress,
+                static (o, v) => o.WorkInProgress = v);
+
+        // The local changes, on the first row. Null when there are none.
+        public Models.Commit WorkInProgress
+        {
+            get => _workInProgress;
+            set => SetAndRaise(WorkInProgressProperty, ref _workInProgress, value);
         }
 
         public static readonly DirectProperty<HistoriesCommitList, List<Models.Commit>> SelectedCommitsProperty =
@@ -125,6 +138,12 @@ namespace SourceGit.Views
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         }
 
+        public void ScrollToTop()
+        {
+            if (_rows.Count > 0)
+                ScrollIntoView(_rows[0], null);
+        }
+
         protected override void OnLoaded(RoutedEventArgs e)
         {
             base.OnLoaded(e);
@@ -135,12 +154,20 @@ namespace SourceGit.Views
         {
             base.OnPropertyChanged(change);
 
-            if (change.Property == SelectedCommitsProperty && IsLoaded && !_ignoreSelectionChanged)
+            if (change.Property == CommitsProperty)
             {
-                if (change.OldValue is List<Models.Commit> { Count: 1 } old &&
-                    change.NewValue is List<Models.Commit> { Count: 1 } cur &&
-                    old[0] == cur[0])
-                    ScrollIntoView(old[0], null);
+                ResetRows();
+            }
+            else if (change.Property == WorkInProgressProperty)
+            {
+                UpdateWorkInProgressRow();
+            }
+            else if (change.Property == SelectedCommitsProperty && IsLoaded && !_ignoreSelectionChanged)
+            {
+                if (change.NewValue is List<Models.Commit> { Count: 1 } cur &&
+                    SelectedItems.Count == 1 &&
+                    SelectedItem == cur[0])
+                    ScrollIntoView(cur[0], null);
                 else
                     ApplySelection();
             }
@@ -149,9 +176,6 @@ namespace SourceGit.Views
         protected override void OnSelectionChanged(SelectionChangedEventArgs e)
         {
             base.OnSelectionChanged(e);
-
-            if (ItemsSource is not IList<Models.Commit> items)
-                return;
 
             var commits = new List<Models.Commit>();
             foreach (var o in SelectedItems)
@@ -166,10 +190,10 @@ namespace SourceGit.Views
             }
             else if (e.AddedItems.Count > 1 && e.AddedItems[0] is Models.Commit first)
             {
-                var firstIndex = items.IndexOf(first);
+                var firstIndex = _rows.IndexOf(first);
                 if (firstIndex > 0)
                 {
-                    var prev = items[firstIndex - 1];
+                    var prev = _rows[firstIndex - 1];
                     if (commits.Contains(prev))
                         ScrollIntoView(e.AddedItems[^1], null);
                     else
@@ -234,16 +258,43 @@ namespace SourceGit.Views
                 var builder = new StringBuilder();
                 foreach (var item in selected)
                 {
-                    if (item is Models.Commit commit)
+                    if (item is Models.Commit { IsWorkInProgress: false } commit)
                         builder.Append(commit.SHA.AsSpan(0, 10)).Append(" - ").AppendLine(commit.Subject);
                 }
 
                 e.Handled = true;
-                await this.CopyTextAsync(builder.ToString());
+                if (builder.Length > 0)
+                    await this.CopyTextAsync(builder.ToString());
             }
 
             if (!e.Handled)
                 base.OnKeyDown(e);
+        }
+
+        private void ResetRows()
+        {
+            _rows = [];
+            if (_workInProgress != null)
+                _rows.Add(_workInProgress);
+            if (_commits != null)
+                _rows.AddRange(_commits);
+
+            ItemsSource = _rows;
+        }
+
+        // Only the first row changes: the list stays where it was scrolled. It may select another row by itself, so the
+        // selection is put back before any event tells about it.
+        private void UpdateWorkInProgressRow()
+        {
+            IncrNoSelectionChangeCount();
+
+            if (_rows.Count > 0 && _rows[0].IsWorkInProgress)
+                _rows.RemoveAt(0);
+            if (_workInProgress != null)
+                _rows.Insert(0, _workInProgress);
+
+            ApplySelection();
+            DecrNoSelectionChangeCount();
         }
 
         private void ApplySelection()
@@ -254,7 +305,7 @@ namespace SourceGit.Views
             {
                 SelectedItems.Clear();
             }
-            else if (SelectedCommits.Count == TotalCommits)
+            else if (SelectedCommits.Count == _rows.Count)
             {
                 SelectAll();
             }
@@ -262,6 +313,7 @@ namespace SourceGit.Views
             {
                 IncrNoSelectionChangeCount();
                 SelectedItems.Clear();
+                SelectedItem = null; // It still holds the last selected commit: adding the same one would do nothing.
                 foreach (var c in SelectedCommits)
                     SelectedItems.Add(c);
                 DecrNoSelectionChangeCount();
@@ -291,7 +343,9 @@ namespace SourceGit.Views
         }
 
         private bool _ignoreSelectionChanged = false;
-        private int _totalCommits = 0;
+        private List<Models.Commit> _commits = [];
+        private Models.Commit _workInProgress = null;
+        private AvaloniaList<Models.Commit> _rows = [];
         private List<Models.Commit> _selectedCommits = [];
     }
 
@@ -1099,8 +1153,7 @@ namespace SourceGit.Views
 
         private void OnScrollToTopPointerPressed(object sender, PointerPressedEventArgs e)
         {
-            if (DataContext is ViewModels.Histories histories)
-                CommitListContainer.ScrollIntoView(histories.Commits[0], null);
+            CommitListContainer.ScrollToTop();
         }
 
         private void OnOpenedChangeDiffCloseRequested(object sender, RoutedEventArgs e)
@@ -1111,11 +1164,22 @@ namespace SourceGit.Views
 
         private bool TryCloseOpenedChangeDiff()
         {
-            if (DataContext is not ViewModels.Histories { DetailContext: ViewModels.CommitDetail { OpenedChangeDiff: not null } detail })
+            if (DataContext is not ViewModels.Histories histories)
                 return false;
 
-            detail.CloseOpenedChange();
-            return true;
+            if (histories.DetailContext is ViewModels.CommitDetail { OpenedChangeDiff: not null } detail)
+            {
+                detail.CloseOpenedChange();
+                return true;
+            }
+
+            if (histories.DetailContext is ViewModels.WorkingCopy { DetailContext: not null } localChanges)
+            {
+                localChanges.ClearSelection();
+                return true;
+            }
+
+            return false;
         }
 
         private void OnCommitListContextRequested(object sender, ContextRequestedEventArgs e)
@@ -1131,18 +1195,23 @@ namespace SourceGit.Views
             var commits = new List<Models.Commit>();
             for (var i = selected.Count - 1; i >= 0; i--)
             {
-                if (selected[i] is Models.Commit c)
+                if (selected[i] is Models.Commit { IsWorkInProgress: false } c)
                     commits.Add(c);
             }
 
-            if (selected.Count > 1)
+            if (commits.Count > 1)
             {
                 var menu = CreateContextMenuForMultipleCommits(repo, commits);
                 menu.Open(CommitListContainer);
             }
-            else if (selected.Count == 1)
+            else if (commits.Count == 1)
             {
                 var menu = CreateContextMenuForSingleCommit(repo, commits[0]);
+                menu.Open(CommitListContainer);
+            }
+            else
+            {
+                var menu = CreateContextMenuForLocalChanges(repo);
                 menu.Open(CommitListContainer);
             }
 
@@ -1154,7 +1223,7 @@ namespace SourceGit.Views
             e.Handled = true;
 
             if (CommitListContainer.SelectedItems is { Count: 1 } &&
-                e.Source is Control { DataContext: Models.Commit c })
+                e.Source is Control { DataContext: Models.Commit { IsWorkInProgress: false } c })
             {
                 Models.Decorator decorator = null;
                 if (e.Source is CommitRefsPresenter crp)
@@ -1220,6 +1289,32 @@ namespace SourceGit.Views
             }
 
             e.Handled = true;
+        }
+
+        private ContextMenu CreateContextMenuForLocalChanges(ViewModels.Repository repo)
+        {
+            var stash = new MenuItem();
+            stash.Header = App.Text("Stash.Title");
+            stash.Icon = this.CreateMenuIcon("Icons.Stashes.Add");
+            stash.Click += async (_, e) =>
+            {
+                await repo.StashAllAsync(false);
+                e.Handled = true;
+            };
+
+            var discard = new MenuItem();
+            discard.Header = App.Text("Repository.DiscardAll");
+            discard.Icon = this.CreateMenuIcon("Icons.Undo");
+            discard.Click += (_, e) =>
+            {
+                repo.WorkingCopy.DiscardAllChanges();
+                e.Handled = true;
+            };
+
+            var menu = new ContextMenu();
+            menu.Items.Add(stash);
+            menu.Items.Add(discard);
+            return menu;
         }
 
         private ContextMenu CreateContextMenuForMultipleCommits(ViewModels.Repository repo, List<Models.Commit> selected)

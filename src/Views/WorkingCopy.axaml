@@ -8,7 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="SourceGit.Views.WorkingCopy"
              x:DataType="vm:WorkingCopy">
-  <Grid SizeChanged="OnMainLayoutSizeChanged" Background="{DynamicResource Brush.SubPanel}">
+  <Grid x:Name="MainLayout" SizeChanged="OnMainLayoutSizeChanged" Background="{DynamicResource Brush.SubPanel}">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.WorkingCopyLeftWidth, Mode=TwoWay}" MinWidth="300"/>
       <ColumnDefinition Width="4"/>
@@ -31,8 +31,14 @@
                         Classes="sidebar_expander"
                         Width="32"
                         VerticalAlignment="Center"
-                        IsVisible="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.IsSidebarCollapsedInLocalChanges, Mode=OneWay}"
-                        IsChecked="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.IsSidebarCollapsedInLocalChanges, Mode=TwoWay}"/>
+                        IsChecked="{Binding Source={x:Static vm:Preferences.Instance}, Path=Layout.IsSidebarCollapsedInLocalChanges, Mode=TwoWay}">
+            <ToggleButton.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Source="{x:Static vm:Preferences.Instance}" Path="Layout.IsSidebarCollapsedInLocalChanges" Mode="OneWay"/>
+                <Binding Path="!$parent[v:WorkingCopy].IsInHistory"/>
+              </MultiBinding>
+            </ToggleButton.IsVisible>
+          </ToggleButton>
           
           <TextBox Grid.Column="1"
                    x:Name="LocalChangesSearchBox"
@@ -230,8 +236,9 @@
       </Grid>
     </Grid>
 
-    <GridSplitter Grid.Column="1"
-                  MinWidth="1"
+    <GridSplitter x:Name="MainSplitter"
+                  Grid.Column="1"
+                  MinWidth="1" MinHeight="1"
                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                   Background="Transparent"
                   BorderThickness="1,0,0,0"
@@ -239,16 +246,16 @@
                   Focusable="False"/>
 
     <!-- Right -->
-    <Grid Grid.Column="2" Margin="4,4,6,0">
+    <Grid x:Name="CommitArea" Grid.Column="2" Margin="4,4,6,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="*" MinHeight="100"/>
         <RowDefinition Height="4"/>
         <RowDefinition Height="128" MinHeight="100"/>
-        <RowDefinition Height="40"/>
+        <RowDefinition Height="Auto" MinHeight="40"/>
       </Grid.RowDefinitions>
 
       <!-- Select Change Detail -->
-      <Grid Grid.Row="0">
+      <Grid x:Name="DiffArea" Grid.Row="0">
         <StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
           <Path Width="64" Height="64" Data="{StaticResource Icons.Diff}" Fill="{DynamicResource Brush.FG2}"/>
           <TextBlock Margin="0,16,0,0"
@@ -272,7 +279,7 @@
       </Grid>
 
       <!-- Splitter -->
-      <GridSplitter Grid.Row="1" MinHeight="1"
+      <GridSplitter x:Name="DiffSplitter" Grid.Row="1" MinHeight="1"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     Background="Transparent"
                     Focusable="False"/>
@@ -283,54 +290,52 @@
                               CommitMessage="{Binding CommitMessage, Mode=TwoWay}"/>
 
       <!-- Commit Options -->
-      <Grid Grid.Row="3" VerticalAlignment="Center" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto">
-        <CheckBox Grid.Column="0"
-                  Height="24"
-                  Margin="1,0,0,0"
-                  HorizontalAlignment="Left"
-                  IsChecked="{Binding EnableSignOff, Mode=TwoWay}"
-                  Content="{DynamicResource Text.WorkingCopy.SignOff}"
-                  ToolTip.Tip="--signoff"
-                  ToolTip.Placement="Top"
-                  ToolTip.VerticalOffset="0"/>
+      <Grid Grid.Row="3" VerticalAlignment="Center" ColumnDefinitions="*,Auto,Auto,Auto">
+        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+          <CheckBox Height="24"
+                    Margin="1,0,12,0"
+                    HorizontalAlignment="Left"
+                    IsChecked="{Binding EnableSignOff, Mode=TwoWay}"
+                    Content="{DynamicResource Text.WorkingCopy.SignOff}"
+                    ToolTip.Tip="--signoff"
+                    ToolTip.Placement="Top"
+                    ToolTip.VerticalOffset="0"/>
 
-        <CheckBox Grid.Column="1"
-                  Height="24"
-                  Margin="12,0,0,0"
-                  HorizontalAlignment="Left"
-                  IsChecked="{Binding NoVerifyOnCommit, Mode=TwoWay}"
-                  Content="{DynamicResource Text.WorkingCopy.NoVerify}"
-                  ToolTip.Tip="--no-verify"
-                  ToolTip.Placement="Top"
-                  ToolTip.VerticalOffset="0"/>
+          <CheckBox Height="24"
+                    Margin="1,0,12,0"
+                    HorizontalAlignment="Left"
+                    IsChecked="{Binding NoVerifyOnCommit, Mode=TwoWay}"
+                    Content="{DynamicResource Text.WorkingCopy.NoVerify}"
+                    ToolTip.Tip="--no-verify"
+                    ToolTip.Placement="Top"
+                    ToolTip.VerticalOffset="0"/>
 
-        <CheckBox Grid.Column="2"
-                  Height="24"
-                  Margin="12,0,0,0"
-                  HorizontalAlignment="Left"
-                  IsChecked="{Binding UseAmend, Mode=TwoWay}"
-                  Content="{DynamicResource Text.WorkingCopy.Amend}"
-                  ToolTip.Tip="--amend"
-                  ToolTip.Placement="Top"
-                  ToolTip.VerticalOffset="0"/>
+          <CheckBox Height="24"
+                    Margin="1,0,12,0"
+                    HorizontalAlignment="Left"
+                    IsChecked="{Binding UseAmend, Mode=TwoWay}"
+                    Content="{DynamicResource Text.WorkingCopy.Amend}"
+                    ToolTip.Tip="--amend"
+                    ToolTip.Placement="Top"
+                    ToolTip.VerticalOffset="0"/>
 
-        <CheckBox Grid.Column="3"
-                  Height="24"
-                  Margin="12,0,0,0"
-                  HorizontalAlignment="Left"
-                  IsChecked="{Binding ResetAuthor, Mode=TwoWay}"
-                  IsVisible="{Binding UseAmend}"
-                  Content="{DynamicResource Text.WorkingCopy.ResetAuthor}"
-                  ToolTip.Tip="--reset-author"
-                  ToolTip.Placement="Top"
-                  ToolTip.VerticalOffset="0"/>
+          <CheckBox Height="24"
+                    Margin="1,0,12,0"
+                    HorizontalAlignment="Left"
+                    IsChecked="{Binding ResetAuthor, Mode=TwoWay}"
+                    IsVisible="{Binding UseAmend}"
+                    Content="{DynamicResource Text.WorkingCopy.ResetAuthor}"
+                    ToolTip.Tip="--reset-author"
+                    ToolTip.Placement="Top"
+                    ToolTip.VerticalOffset="0"/>
+        </WrapPanel>
 
-        <v:LoadingIcon Grid.Column="4"
+        <v:LoadingIcon Grid.Column="0"
                        Width="18" Height="18"
                        HorizontalAlignment="Right"
                        IsVisible="{Binding IsCommitting}"/>
 
-        <SplitButton Grid.Column="5"
+        <SplitButton Grid.Column="1"
                      Content="{DynamicResource Text.Repository.Continue}"
                      Height="28"
                      Margin="8,0,0,0"
@@ -408,7 +413,7 @@
           </SplitButton.Flyout>
         </SplitButton>
 
-        <Button Grid.Column="5"
+        <Button Grid.Column="1"
                 Classes="flat primary"
                 Content="{DynamicResource Text.WorkingCopy.Commit}"
                 Height="28"
@@ -441,7 +446,7 @@
         </Button>
 
         <!-- Invisible button just to add another hotkey `Ctrl+Shift+Enter` to commit with auto-stage -->
-        <Button Grid.Column="6"
+        <Button Grid.Column="2"
                 Width="0" Height="0"
                 Background="Transparent"
                 Click="OnCommitWithAutoStage"
@@ -454,7 +459,7 @@
           </Button.IsEnabled>
         </Button>
 
-        <Button Grid.Column="7"
+        <Button Grid.Column="3"
                 Classes="flat"
                 Content="{DynamicResource Text.WorkingCopy.CommitAndPush}"
                 Height="28"

@@ -118,6 +118,13 @@ namespace SourceGit.ViewModels
             }
         }
 
+        // The local changes, shown as a commit on top of HEAD. Null when there are none.
+        public Models.Commit WorkInProgress
+        {
+            get => _workInProgress;
+            private set => SetProperty(ref _workInProgress, value);
+        }
+
         public Models.CommitGraph Graph
         {
             get => _graph;
@@ -488,12 +495,41 @@ namespace SourceGit.ViewModels
             DetailContext = new RevisionCompare(_repo, commit, null);
         }
 
+        public void SetLocalChanges(List<Models.Change> changes)
+        {
+            _localChanges.Update(changes);
+
+            var hasChanges = changes.Count > 0;
+            var isRowShown = _workInProgress != null;
+            if (hasChanges == isRowShown)
+                return;
+
+            if (hasChanges)
+            {
+                WorkInProgress = new Models.Commit()
+                {
+                    SHA = WORK_IN_PROGRESS_SHA,
+                    IsMerged = true,
+                    LocalChanges = _localChanges,
+                };
+            }
+            else
+            {
+                if (_selectedCommits.Contains(_workInProgress))
+                    SelectedCommits = _selectedCommits.FindAll(x => !x.IsWorkInProgress);
+
+                WorkInProgress = null;
+            }
+
+            GenerateGraph(_commits);
+        }
+
         private void PostCommitsChanged()
         {
             if (_selectedCommits.Count == 0)
                 return;
 
-            if (_commits.Count == 0 || _selectedCommits.Count > 20)
+            if (_selectedCommits.Count > 20)
             {
                 SelectedCommits = [];
                 return;
@@ -504,6 +540,9 @@ namespace SourceGit.ViewModels
                 set.Add(c.SHA);
 
             var selected = new List<Models.Commit>();
+            if (_workInProgress != null && set.Remove(_workInProgress.SHA))
+                selected.Add(_workInProgress);
+
             foreach (var c in _commits)
             {
                 if (set.Contains(c.SHA))
@@ -528,6 +567,11 @@ namespace SourceGit.ViewModels
                 _searchCommitContext.Selected = null;
                 DetailContext = Models.Null.Instance;
             }
+            else if (_selectedCommits is [{ IsWorkInProgress: true }])
+            {
+                _searchCommitContext.Selected = null;
+                ShowLocalChanges();
+            }
             else if (_selectedCommits.Count == 1)
             {
                 var c = _selectedCommits[0];
@@ -546,7 +590,9 @@ namespace SourceGit.ViewModels
             {
                 _searchCommitContext.Selected = null;
 
-                if (_detailContext is RevisionCompare compare)
+                if (_selectedCommits[0].IsWorkInProgress)
+                    CompareWithWorktree(_selectedCommits[1]);
+                else if (_detailContext is RevisionCompare compare)
                     compare.SetTargets(_selectedCommits[1], _selectedCommits[0]);
                 else
                     DetailContext = new RevisionCompare(_repo, _selectedCommits[1], _selectedCommits[0]);
@@ -554,11 +600,21 @@ namespace SourceGit.ViewModels
             else
             {
                 _searchCommitContext.Selected = null;
-                DetailContext = new Models.Count(_selectedCommits.Count);
+                DetailContext = new Models.Count(_selectedCommits.FindAll(x => !x.IsWorkInProgress).Count);
             }
 
             if (_repo.UIStates.GraphHighlighting >= Models.CommitGraphHighlighting.SelectedCommitsOnly)
                 GenerateGraph(_commits);
+        }
+
+        // The files are listed in the details panel. None is selected at first: its diff would hide the graph.
+        private void ShowLocalChanges()
+        {
+            if (_detailContext is WorkingCopy)
+                return;
+
+            _repo.WorkingCopy.ClearSelection();
+            DetailContext = _repo.WorkingCopy;
         }
 
         private void GenerateGraph(List<Models.Commit> commits)
@@ -573,8 +629,19 @@ namespace SourceGit.ViewModels
                     extraHeads.Add(c.SHA);
             }
 
-            Graph = Models.CommitGraph.Generate(commits, firstParentOnly, highlighting, extraHeads);
+            var rows = commits;
+            if (_workInProgress != null)
+            {
+                var head = commits.Find(x => x.IsCurrentHead);
+                _workInProgress.Parents = head != null ? [head.SHA] : [];
+                rows = [_workInProgress, .. commits];
+            }
+
+            Graph = Models.CommitGraph.Generate(rows, firstParentOnly, highlighting, extraHeads);
         }
+
+        // Git's own "no commit" id.
+        private const string WORK_IN_PROGRESS_SHA = "0000000000000000000000000000000000000000";
 
         private Repository _repo = null;
         private Models.Branch _currentBranch = null;
@@ -582,6 +649,8 @@ namespace SourceGit.ViewModels
         private CommitDetailSharedData _commitDetailSharedData = null;
         private bool _isLoading = true;
         private List<Models.Commit> _commits = [];
+        private Models.Commit _workInProgress = null;
+        private readonly Models.LocalChangesSummary _localChanges = new();
         private Models.CommitGraph _graph = null;
         private List<Models.Commit> _selectedCommits = [];
         private Models.Bisect _bisect = null;

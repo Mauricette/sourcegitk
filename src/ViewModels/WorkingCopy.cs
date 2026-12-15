@@ -13,6 +13,12 @@ namespace SourceGit.ViewModels
             get => _repo;
         }
 
+        // On its own page or in the history, or else the shortcuts to stage and unstage all the files do nothing.
+        public bool IsShown
+        {
+            get => _repo.IsWorkingCopyVisible || _repo.AreLocalChangesShownInHistory;
+        }
+
         public bool IncludeUntracked
         {
             get => _repo.IncludeUntracked;
@@ -344,7 +350,9 @@ namespace SourceGit.ViewModels
                 }
             }
 
-            if (selectedUnstaged.Count == 0 && selectedStaged.Count == 0 && conflicts.Count > 0)
+            // Not in the history: the conflict would open in place of the graph by itself.
+            var canSelectConflict = !_repo.AreLocalChangesShownInHistory;
+            if (canSelectConflict && selectedUnstaged.Count == 0 && selectedStaged.Count == 0 && conflicts.Count > 0)
             {
                 var firstConflict = FindFirstConflict(conflicts);
                 selectedUnstaged.Add(firstConflict);
@@ -474,6 +482,12 @@ namespace SourceGit.ViewModels
         public void ClearFilter()
         {
             Filter = string.Empty;
+        }
+
+        public void ClearSelection()
+        {
+            SelectedUnstaged = new(null);
+            SelectedStaged = new(null);
         }
 
         public async Task UseTheirsAsync(List<Models.Change> changes)
