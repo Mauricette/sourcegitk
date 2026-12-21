@@ -1549,6 +1549,8 @@ namespace SourceGit.ViewModels
                     if (_stashesPage != null)
                         _stashesPage.Stashes = stashes;
 
+                    _histories?.SetStashes(stashes);
+
                     StashesCount = stashes.Count;
                 });
             }, token);

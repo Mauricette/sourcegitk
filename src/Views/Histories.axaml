@@ -381,7 +381,7 @@
 
       <v:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}"/>
 
-      <!-- Diff of a file chosen in the details of a commit or of the local changes, shown in place of the commit list -->
+      <!-- Diff of a file chosen in the details of a commit, of the local changes or of a stash, shown in place of the commit list -->
       <ContentControl Content="{Binding DetailContext, Mode=OneWay}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:CommitDetail">
@@ -423,6 +423,18 @@
                       <Path Width="10" Height="10" Stretch="Uniform" Data="{StaticResource Icons.Window.Close}"/>
                     </Button>
                   </Grid>
+                </DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:StashDetail">
+            <ContentControl Content="{Binding DiffContext, Mode=OneWay}">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:DiffContext">
+                  <Border Background="{DynamicResource Brush.SubPanel}" Padding="4">
+                    <v:DiffView CanClose="True" CloseRequested="OnOpenedChangeDiffCloseRequested"/>
+                  </Border>
                 </DataTemplate>
               </ContentControl.DataTemplates>
             </ContentControl>
@@ -501,6 +513,20 @@
                 <v:WorkingCopy IsInHistory="True"
                                IsStacked="{Binding Source={x:Static vm:Preferences.Instance}, Path=UseTwoColumnsLayoutInHistories, Mode=OneWay}"
                                IsVisible="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
+              </TabItem>
+            </TabControl>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:StashDetail">
+            <TabControl Padding="0">
+              <TabItem>
+                <TabItem.Header>
+                  <Border Background="Transparent" PointerPressed="OnTabHeaderPointerPressed">
+                    <TextBlock Classes="tab_header" Text="{DynamicResource Text.Histories.Stash}"/>
+                  </Border>
+                </TabItem.Header>
+
+                <v:StashDetail IsVisible="{Binding #ThisControl.IsDetailsPanelExpanded, Mode=OneWay}"/>
               </TabItem>
             </TabControl>
           </DataTemplate>
