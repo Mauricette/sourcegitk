@@ -314,8 +314,15 @@ namespace SourceGit.Views
                 IncrNoSelectionChangeCount();
                 SelectedItems.Clear();
                 SelectedItem = null; // It still holds the last selected commit: adding the same one would do nothing.
+
+                // When another repository is shown, its rows come before its selection. The list throws on a commit
+                // it does not have, which would leave it deaf to the next selections.
                 foreach (var c in SelectedCommits)
-                    SelectedItems.Add(c);
+                {
+                    if (_rows.Contains(c))
+                        SelectedItems.Add(c);
+                }
+
                 DecrNoSelectionChangeCount();
             }
 
