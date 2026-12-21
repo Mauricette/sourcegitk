@@ -1186,6 +1186,12 @@ namespace SourceGit.Views
                 return true;
             }
 
+            if (histories.DetailContext is ViewModels.StashDetail { DiffContext: not null } stash)
+            {
+                stash.ClearSelection();
+                return true;
+            }
+
             return false;
         }
 
@@ -1206,6 +1212,17 @@ namespace SourceGit.Views
                     commits.Add(c);
             }
 
+            if (commits is [{ IsStash: true } stashRow])
+            {
+                var menu = CreateContextMenuForStash(repo, stashRow.Stash);
+                menu.Open(CommitListContainer);
+                e.Handled = true;
+                return;
+            }
+
+            // The actions on several commits do not apply to stashes.
+            commits.RemoveAll(x => x.IsStash);
+
             if (commits.Count > 1)
             {
                 var menu = CreateContextMenuForMultipleCommits(repo, commits);
@@ -1216,7 +1233,7 @@ namespace SourceGit.Views
                 var menu = CreateContextMenuForSingleCommit(repo, commits[0]);
                 menu.Open(CommitListContainer);
             }
-            else
+            else if (selected is [Models.Commit { IsWorkInProgress: true }])
             {
                 var menu = CreateContextMenuForLocalChanges(repo);
                 menu.Open(CommitListContainer);
@@ -1228,6 +1245,15 @@ namespace SourceGit.Views
         private async void OnCommitListDoubleTapped(object sender, TappedEventArgs e)
         {
             e.Handled = true;
+
+            if (CommitListContainer.SelectedItems is { Count: 1 } &&
+                e.Source is Control { DataContext: Models.Commit { IsStash: true } stashRow })
+            {
+                if (this.FindAncestorOfType<Repository>() is { DataContext: ViewModels.Repository repo } && repo.CanCreatePopup())
+                    repo.ShowPopup(new ViewModels.ApplyStash(repo, stashRow.Stash));
+
+                return;
+            }
 
             if (CommitListContainer.SelectedItems is { Count: 1 } &&
                 e.Source is Control { DataContext: Models.Commit { IsWorkInProgress: false } c })
@@ -1321,6 +1347,95 @@ namespace SourceGit.Views
             var menu = new ContextMenu();
             menu.Items.Add(stash);
             menu.Items.Add(discard);
+            return menu;
+        }
+
+        private ContextMenu CreateContextMenuForStash(ViewModels.Repository repo, Models.Stash stash)
+        {
+            var apply = new MenuItem();
+            apply.Header = App.Text("StashCM.Apply");
+            apply.Icon = this.CreateMenuIcon("Icons.CheckCircled");
+            apply.Click += (_, e) =>
+            {
+                if (repo.CanCreatePopup())
+                    repo.ShowPopup(new ViewModels.ApplyStash(repo, stash));
+                e.Handled = true;
+            };
+
+            var pop = new MenuItem();
+            pop.Header = App.Text("StashCM.Pop");
+            pop.Icon = this.CreateMenuIcon("Icons.CheckCircled");
+            pop.Click += (_, e) =>
+            {
+                if (repo.CanCreatePopup())
+                    repo.ShowPopup(new ViewModels.ApplyStash(repo, stash) { DropAfterApply = true });
+                e.Handled = true;
+            };
+
+            var branch = new MenuItem();
+            branch.Header = App.Text("StashCM.Branch");
+            branch.Icon = this.CreateMenuIcon("Icons.Branch.Add");
+            branch.Click += (_, e) =>
+            {
+                repo.StashesPage.CheckoutBranch(stash);
+                e.Handled = true;
+            };
+
+            var drop = new MenuItem();
+            drop.Header = App.Text("StashCM.Drop");
+            drop.Icon = this.CreateMenuIcon("Icons.Clear");
+            drop.Click += (_, e) =>
+            {
+                repo.StashesPage.Drop(stash);
+                e.Handled = true;
+            };
+
+            var patch = new MenuItem();
+            patch.Header = App.Text("StashCM.SaveAsPatch");
+            patch.Icon = this.CreateMenuIcon("Icons.Save");
+            patch.Click += async (_, e) =>
+            {
+                e.Handled = true;
+
+                var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
+                if (storageProvider == null)
+                    return;
+
+                var options = new FilePickerSaveOptions();
+                options.Title = App.Text("StashCM.SaveAsPatch");
+                options.DefaultExtension = ".patch";
+                options.FileTypeChoices = [new FilePickerFileType("Patch File") { Patterns = ["*.patch"] }];
+
+                try
+                {
+                    var storageFile = await storageProvider.SaveFilePickerAsync(options);
+                    if (storageFile != null)
+                        await repo.StashesPage.SaveStashAsPatchAsync(stash, storageFile.Path.LocalPath);
+                }
+                catch (Exception exception)
+                {
+                    Models.Notification.Send(null, $"Failed to save as patch: {exception.Message}", true);
+                }
+            };
+
+            var copy = new MenuItem();
+            copy.Header = App.Text("StashCM.CopyMessage");
+            copy.Icon = this.CreateMenuIcon("Icons.Copy");
+            copy.Click += async (_, e) =>
+            {
+                await this.CopyTextAsync(stash.Message);
+                e.Handled = true;
+            };
+
+            var menu = new ContextMenu();
+            menu.Items.Add(apply);
+            menu.Items.Add(pop);
+            menu.Items.Add(branch);
+            menu.Items.Add(drop);
+            menu.Items.Add(new MenuItem { Header = "-" });
+            menu.Items.Add(patch);
+            menu.Items.Add(new MenuItem { Header = "-" });
+            menu.Items.Add(copy);
             return menu;
         }
 

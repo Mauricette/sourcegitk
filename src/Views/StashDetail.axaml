@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SourceGit.ViewModels"
+             xmlns:v="using:SourceGit.Views"
+             xmlns:c="using:SourceGit.Converters"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="SourceGit.Views.StashDetail"
+             x:DataType="vm:StashDetail">
+  <Grid RowDefinitions="Auto,28,*">
+    <!-- The stash: its name, date, author and message, and what can be done with it -->
+    <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="4" Margin="8,8,8,10">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Width="13" Height="13" Fill="{DynamicResource Brush.FG2}" Data="{StaticResource Icons.Stashes}"/>
+        <TextBlock Text="{Binding Stash.Name}" FontFamily="{DynamicResource Fonts.Monospace}"/>
+        <v:DateTimePresenter Timestamp="{Binding Stash.Time}"
+                             Foreground="{DynamicResource Brush.FG2}"
+                             FontFeatures="+tnum"
+                             VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Stash.Author.Name}" Foreground="{DynamicResource Brush.FG2}"/>
+      </StackPanel>
+
+      <SelectableTextBlock Text="{Binding Stash.Message}" TextWrapping="Wrap"/>
+
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+        <Button Classes="flat primary"
+                Height="24"
+                Padding="10,0"
+                FontWeight="Normal"
+                Content="{DynamicResource Text.StashCM.Apply}"
+                Command="{Binding Apply}"/>
+        <Button Classes="flat"
+                Height="24"
+                Padding="10,0"
+                FontWeight="Normal"
+                Content="{DynamicResource Text.StashCM.Pop}"
+                Command="{Binding Pop}"/>
+        <Button Classes="flat unstage"
+                Height="24"
+                Padding="10,0"
+                Content="{DynamicResource Text.StashCM.Drop}"
+                Command="{Binding Drop}"/>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- The files of the stash -->
+    <Border Grid.Row="1" BorderThickness="0,1" BorderBrush="{DynamicResource Brush.Border0}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Path Grid.Column="0" Margin="8,0,0,0" Width="14" Height="14" Fill="{DynamicResource Brush.FG2}" Data="{StaticResource Icons.Changes}"/>
+        <TextBlock Grid.Column="1" Classes="table_header" Margin="6,0,0,0" VerticalAlignment="Center">
+          <Run Text="{DynamicResource Text.Stashes.Changes}"/>
+          <Run Text="{Binding Changes, Converter={x:Static c:ListConverters.ToCount}, Mode=OneWay}"/>
+        </TextBlock>
+
+        <v:ChangeViewModeSwitcher Grid.Column="2"
+                                  Width="26" Height="14"
+                                  Margin="0,1,0,0"
+                                  ViewMode="{Binding Source={x:Static vm:Preferences.Instance}, Path=ChangeViewMode, Mode=TwoWay}"/>
+      </Grid>
+    </Border>
+
+    <v:ChangeCollectionView Grid.Row="2"
+                            Background="{DynamicResource Brush.Contents}"
+                            ViewMode="{Binding Source={x:Static vm:Preferences.Instance}, Path=ChangeViewMode, Mode=OneWay}"
+                            EnableCompactFolders="{Binding Source={x:Static vm:Preferences.Instance}, Path=EnableCompactFoldersInChangesTree}"
+                            Changes="{Binding Changes, Mode=OneWay}"
+                            Selection="{Binding ChangeSelection, Mode=TwoWay}"
+                            ContextRequested="OnChangeContextRequested"/>
+  </Grid>
+</UserControl>

@@ -32,6 +32,10 @@ namespace SourceGit.Models
         public LocalChangesSummary LocalChanges { get; init; } = null;
         public bool IsWorkInProgress => LocalChanges != null;
 
+        // A row of the history for a stash, above the commit it was made on. Null for a real commit.
+        public Stash Stash { get; init; } = null;
+        public bool IsStash => Stash != null;
+
         public int Color
         {
             get => _color;

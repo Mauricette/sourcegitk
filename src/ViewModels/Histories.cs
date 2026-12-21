@@ -107,14 +107,14 @@ namespace SourceGit.ViewModels
             }
         }
 
+        // The rows of the history: the commits, with the stashes among them.
         public List<Models.Commit> Commits
         {
             get => _commits;
             set
             {
-                GenerateGraph(value);
-                if (SetProperty(ref _commits, value))
-                    PostCommitsChanged();
+                _queriedCommits = value;
+                ShowCommitsAndStashes();
             }
         }
 
@@ -524,6 +524,86 @@ namespace SourceGit.ViewModels
             GenerateGraph(_commits);
         }
 
+        public void SetStashes(List<Models.Stash> stashes)
+        {
+            if (HaveSameStashes(stashes, _stashes))
+                return;
+
+            _stashes = stashes;
+            ShowCommitsAndStashes();
+        }
+
+        private static bool HaveSameStashes(List<Models.Stash> left, List<Models.Stash> right)
+        {
+            if (left.Count != right.Count)
+                return false;
+
+            for (var i = 0; i < left.Count; i++)
+            {
+                if (left[i].SHA != right[i].SHA || left[i].Name != right[i].Name)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void ShowCommitsAndStashes()
+        {
+            var rows = InsertStashes(_queriedCommits, _stashes);
+            GenerateGraph(rows);
+            if (SetProperty(ref _commits, rows, nameof(Commits)))
+                PostCommitsChanged();
+        }
+
+        // Each stash goes above the commit it was made on, among the commits of its date (GitKraken-like). A stash
+        // made on a commit that is not in the list is not shown.
+        private static List<Models.Commit> InsertStashes(List<Models.Commit> commits, List<Models.Stash> stashes)
+        {
+            if (stashes.Count == 0 || commits.Count == 0)
+                return commits;
+
+            var rows = new List<Models.Commit>(commits);
+
+            // From the oldest stash to the newest: a newer stash made in the same second goes above the older one.
+            for (var i = stashes.Count - 1; i >= 0; i--)
+            {
+                var stash = stashes[i];
+                if (stash.Parents.Count == 0)
+                    continue;
+
+                var baseCommitSHA = stash.Parents[0];
+                var baseIndex = rows.FindIndex(x => !x.IsStash && x.SHA.Equals(baseCommitSHA, StringComparison.Ordinal));
+                if (baseIndex < 0)
+                    continue;
+
+                var index = rows.FindIndex(0, baseIndex, x => x.CommitterTime <= stash.Time);
+                if (index < 0)
+                    index = baseIndex;
+
+                rows.Insert(index, CreateStashRow(stash, rows[baseIndex]));
+            }
+
+            return rows;
+        }
+
+        // The stash looks like a commit on top of the one it was made on. Its other parents (the staged changes and
+        // the untracked files) stay out of the graph.
+        private static Models.Commit CreateStashRow(Models.Stash stash, Models.Commit baseCommit)
+        {
+            return new Models.Commit()
+            {
+                SHA = stash.SHA,
+                Author = stash.Author,
+                AuthorTime = stash.Time,
+                Committer = stash.Author,
+                CommitterTime = stash.Time,
+                Subject = stash.Subject,
+                Parents = [baseCommit.SHA],
+                IsMerged = baseCommit.IsMerged,
+                Stash = stash,
+            };
+        }
+
         private void PostCommitsChanged()
         {
             if (_selectedCommits.Count == 0)
@@ -571,6 +651,13 @@ namespace SourceGit.ViewModels
             {
                 _searchCommitContext.Selected = null;
                 ShowLocalChanges();
+            }
+            else if (_selectedCommits is [{ IsStash: true } stashRow])
+            {
+                _searchCommitContext.Selected = null;
+                // A new stash renames the older ones (stash@{0} becomes stash@{1}): the details are made again then.
+                if (_detailContext is not StashDetail detail || detail.Stash != stashRow.Stash)
+                    DetailContext = new StashDetail(_repo, stashRow.Stash);
             }
             else if (_selectedCommits.Count == 1)
             {
@@ -649,6 +736,8 @@ namespace SourceGit.ViewModels
         private CommitDetailSharedData _commitDetailSharedData = null;
         private bool _isLoading = true;
         private List<Models.Commit> _commits = [];
+        private List<Models.Commit> _queriedCommits = [];
+        private List<Models.Stash> _stashes = [];
         private Models.Commit _workInProgress = null;
         private readonly Models.LocalChangesSummary _localChanges = new();
         private Models.CommitGraph _graph = null;

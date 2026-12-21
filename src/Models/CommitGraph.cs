@@ -30,7 +30,8 @@ namespace SourceGit.Models
     // ever moves sideways), a freed column is reused, and each column has its own color. Lines are made of
     // straight segments: a merge goes horizontally to the column of the merged commit, then down to it; a
     // branch goes down its column to the row of the commit it starts from, then horizontally to it. The local
-    // changes, when there are some, are the first row: a dashed line goes down from them to HEAD.
+    // changes, when there are some, are the first row: a dashed line goes down from them to HEAD. Each stash is a
+    // row too, with a dashed line down to the commit it was made on.
     // Heights are counted in rows (the dot of row N is at N + 0.5): Views.CommitGraph multiplies them by the
     // row height.
     public class CommitGraph
@@ -74,6 +75,7 @@ namespace SourceGit.Models
             Head,
             Merge,
             WorkInProgress,
+            Stash,
         }
 
         public class Dot
@@ -168,7 +170,7 @@ namespace SourceGit.Models
 
                     if (commit.Parents.Count > 0)
                     {
-                        lane = new Lane(column, row, isHighlighted, new Point(ColumnX(column), y), commit.IsWorkInProgress);
+                        lane = new Lane(column, row, isHighlighted, new Point(ColumnX(column), y), commit.IsWorkInProgress || commit.IsStash);
                         columns[column] = lane;
                         graph.Paths.Add(lane.Path);
                     }
@@ -178,6 +180,8 @@ namespace SourceGit.Models
                 var dot = new Dot() { Center = position, Color = ColorOf(column), IsHighlighted = isHighlighted, Commit = commit };
                 if (commit.IsWorkInProgress)
                     dot.Type = DotType.WorkInProgress;
+                else if (commit.IsStash)
+                    dot.Type = DotType.Stash;
                 else if (commit.IsCurrentHead)
                     dot.Type = DotType.Head;
                 else if (commit.Parents.Count > 1)
@@ -196,6 +200,7 @@ namespace SourceGit.Models
                     {
                         lane.Next = commit.Parents[0];
                         lane.HasCommits = true;
+                        lane.IsFromStash = commit.IsStash;
                     }
                     else
                     {
@@ -262,7 +267,7 @@ namespace SourceGit.Models
         }
 
         // From the given height on, the line of a lane is highlighted when a highlighted commit or line reaches it,
-        // and solid even if it comes from the local changes.
+        // and solid even if it comes from the local changes or a stash.
         private static void UpdateLaneStyle(CommitGraph graph, Lane lane, double y, bool isHighlighted)
         {
             var becomesHighlighted = isHighlighted && !lane.IsHighlighted;
@@ -287,12 +292,22 @@ namespace SourceGit.Models
 
         // The lane a commit goes on, among the lanes that come down to it. The line of a merge that has not
         // reached any commit yet wins: the merge then goes straight down to the merged commit. Otherwise the
-        // oldest lane wins, so that long-lived branches stay straight.
+        // oldest lane wins, so that long-lived branches stay straight. The line of a stash is taken only when no
+        // other lane comes down: the branch below a stash keeps its own column.
         private static Lane ChooseLane(List<Lane> lanes)
         {
             Lane oldest = null;
+            Lane oldestFromStash = null;
             foreach (var lane in lanes)
             {
+                if (lane.IsFromStash)
+                {
+                    if (oldestFromStash == null || lane.StartRow < oldestFromStash.StartRow)
+                        oldestFromStash = lane;
+
+                    continue;
+                }
+
                 if (!lane.HasCommits)
                     return lane;
 
@@ -300,7 +315,7 @@ namespace SourceGit.Models
                     oldest = lane;
             }
 
-            return oldest;
+            return oldest ?? oldestFromStash;
         }
 
         // The leftmost free column, or a new one on the right when all of them are taken.
@@ -348,6 +363,9 @@ namespace SourceGit.Models
 
             // False for the line of a merge that has not reached the merged commit yet.
             public bool HasCommits { get; set; } = false;
+
+            // True for the line that goes down from a stash to the commit it was made on.
+            public bool IsFromStash { get; set; } = false;
 
             public Path Path { get; private set; }
             public bool IsHighlighted { get => Path.IsHighlighted; }

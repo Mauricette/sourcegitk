@@ -420,6 +420,12 @@ namespace SourceGit.Views
                     continue;
                 }
 
+                if (dot.Type == Models.CommitGraph.DotType.Stash)
+                {
+                    DrawStashBubble(context, center, pen.Brush, background);
+                    continue;
+                }
+
                 if (dot.IsHighlighted)
                 {
                     DrawAvatarBubble(context, dot, center, pen, background);
@@ -441,6 +447,26 @@ namespace SourceGit.Views
 
             var ringPen = new Pen(ringBrush, WORK_IN_PROGRESS_RING_THICKNESS, s_dashedRingStyle);
             context.DrawEllipse(null, ringPen, center, BUBBLE_RADIUS, BUBBLE_RADIUS);
+        }
+
+        // A stash: its icon in a square with a dashed border, like a box put aside.
+        private void DrawStashBubble(DrawingContext context, Point center, IBrush brush, IBrush background)
+        {
+            var square = new Rect(center.X - BUBBLE_RADIUS, center.Y - BUBBLE_RADIUS, BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
+            context.DrawRectangle(background, null, square.Inflate(WORK_IN_PROGRESS_RING_THICKNESS), STASH_CORNER_RADIUS, STASH_CORNER_RADIUS);
+
+            var borderPen = new Pen(brush, WORK_IN_PROGRESS_RING_THICKNESS, s_dashedSquareStyle);
+            context.DrawRectangle(null, borderPen, square, STASH_CORNER_RADIUS, STASH_CORNER_RADIUS);
+
+            _stashIcon ??= Application.Current?.FindResource("Icons.Stashes") as StreamGeometry;
+            if (_stashIcon == null)
+                return;
+
+            // The icon is drawn in a 1024x1024 box.
+            var scale = STASH_ICON_SIZE / 1024;
+            var offset = new Vector(center.X - STASH_ICON_SIZE / 2, center.Y - STASH_ICON_SIZE / 2);
+            using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset)))
+                context.DrawGeometry(brush, null, _stashIcon);
         }
 
         private void DrawAvatarBubble(DrawingContext context, Models.CommitGraph.Dot dot, Point center, Pen pen, IBrush background)
@@ -574,6 +600,8 @@ namespace SourceGit.Views
         private const double WORK_IN_PROGRESS_BAND_OPACITY = 0.5;
         private const double WORK_IN_PROGRESS_RING_THICKNESS = 2;
         private const int WORK_IN_PROGRESS_RING_DASHES = 12;
+        private const double STASH_CORNER_RADIUS = 4;
+        private const double STASH_ICON_SIZE = 12;
         private const double DATE_LABEL_PADDING = 6;
         private const double DATE_LABEL_RIGHT_MARGIN = 16;
         private const double REF_LINK_THICKNESS = 1;
@@ -581,9 +609,11 @@ namespace SourceGit.Views
         private static readonly IBrush s_grayedRefLinkBrush = new SolidColorBrush(Colors.Gray, 0.4);
         private static readonly DashStyle s_dashedLineStyle = new DashStyle([2, 1], 0);
         private static readonly DashStyle s_dashedRingStyle = CreateDashedRingStyle();
+        private static readonly DashStyle s_dashedSquareStyle = new DashStyle([2, 1.5], 0);
 
         private readonly Dictionary<string, Bitmap> _avatars = new Dictionary<string, Bitmap>();
         private Models.CommitGraph _graph = null;
+        private StreamGeometry _stashIcon = null;
         private Models.CommitGraphLayout _layout = null;
     }
 }

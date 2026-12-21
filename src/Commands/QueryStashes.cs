@@ -10,7 +10,7 @@ namespace SourceGit.Commands
         {
             WorkingDirectory = repo;
             Context = repo;
-            Args = "stash list -z --no-show-signature --format=\"%H%n%P%n%ct%n%gd%n%B\"";
+            Args = "stash list -z --no-show-signature --format=\"%H%n%P%n%ct%n%aN±%aE%n%gd%n%B\"";
         }
 
         public async Task<List<Models.Stash>> GetResultAsync()
@@ -28,7 +28,7 @@ namespace SourceGit.Commands
                 var nextPartIdx = 0;
                 var start = 0;
                 var end = item.IndexOf('\n', start);
-                while (end > 0 && nextPartIdx < 4)
+                while (end > 0 && nextPartIdx < 5)
                 {
                     var line = item.Substring(start, end - start);
 
@@ -45,6 +45,9 @@ namespace SourceGit.Commands
                             current.Time = ulong.Parse(line);
                             break;
                         case 3:
+                            current.Author = Models.User.FindOrAdd(line);
+                            break;
+                        case 4:
                             current.Name = line;
                             break;
                     }

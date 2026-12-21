@@ -8,6 +8,7 @@ namespace SourceGit.Models
         public string SHA { get; set; } = "";
         public List<string> Parents { get; set; } = [];
         public ulong Time { get; set; } = 0;
+        public User Author { get; set; } = User.Invalid;
         public string Message { get; set; } = "";
         public string Subject => Message.Split('\n', 2)[0].Trim();
         public string UntrackedParent => EmptyTreeHash.Guess(SHA);
